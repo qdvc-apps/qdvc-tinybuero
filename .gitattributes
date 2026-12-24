@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# TinyBüro documents are Markdown underneath: highlight them as Markdown on
+# GitHub and give diffs Markdown-aware hunk headers.
+*.longpage   text eol=lf diff=markdown linguist-language=Markdown
+*.glidedeck  text eol=lf diff=markdown linguist-language=Markdown
+*.stacksheet text eol=lf diff=markdown linguist-language=Markdown
+
+*.png binary
+*.jpg binary
+*.webp binary

@@ -1,0 +1,71 @@
+---
+tinybuero: "longpage/1"
+title: "Welcome to TinyBüro"
+lang: "en-AU"
+theme: "default"
+toc: true
+description: "What a longpage is, and what it can hold."
+---
+
+# Welcome to TinyBüro
+
+This is a **longpage**: one page that simply grows downwards, the way a good web page does on your phone. There are no page breaks, no margins to fiddle with and no A4 paper pretending to fit in your pocket.
+
+It opened in *view mode*. Nothing you do while reading can change it. When you do want to change something, tap **Edit**, and tap **Done** when you're finished.
+
+## What a longpage can hold
+
+Headings, paragraphs and lists, for a start:
+
+- Bulleted lists
+  - with nested items
+- Numbered lists
+- Task lists
+
+1. Write it on your phone.
+2. Polish it on your Mac.
+3. Keep it in Git if you like.
+
+- [x] Read this page
+- [ ] Make your first longpage
+
+> A longpage is written in Markdown underneath, so any text editor can open it, and a Git diff shows exactly which words changed.
+
+> [!TIP]
+> Call-outs like this one come in five kinds: note, tip, important, warning and caution.
+
+## Tables
+
+| Type | Extension | Colour |
+| --- | --- | --- |
+| Longpage | `.longpage` | Blue |
+| Glidedeck | `.glidedeck` | Orange |
+| Stacksheet | `.stacksheet` | Green |
+
+On a narrow screen, a wide table scrolls sideways inside its own frame while the first column stays put.
+
+## Pictures
+
+![A blue card with lines of text](attachment:sample-figure "Pictures can live inside the file, so a longpage is always one file you can send.")
+
+## Code
+
+```python
+print("Hello from a longpage")
+```
+
+## Links
+
+Links to other documents open in TinyBüro, in view mode: see the [example deck](quarterly-review.glidedeck) or the [household budget](household-budget.stacksheet#Costs).
+
+---
+
+*Made with TinyBüro.*
+
+:::attachment{id=sample-figure type=image/png name="sample-figure.png"}
+iVBORw0KGgoAAAANSUhEUgAAAHgAAAA8CAIAAAAiz+n/AAAA2ElEQVR4Xu3YwQnCQBRFUSPWoTvb
+01JsT3d2InYQBuYyhHPWQuTyCY9s18f7xHzn+Y/gT+iI0BGhI0JHhI4IHbnsec73dd/zs9Xcnp91
+/pKLjggdETqy+dbRcNERoSNCR468o+cZWOguOiJ0ROiIHR1x0RGhI0JH7OgRdvS6vDoiQkfs6IiL
+jggdETpy5B09sHbncdERoSNCR+zoiIuOCB0ROnLkHT3PwEJ30RGhI0JH7OiIi44IHRE6YkePsKPX
+5dURETpiR0dcdEToiNARoSNCR4SOCB35AbYxHEhyTHMHAAAAAElFTkSuQmCC
+:::

@@ -1,0 +1,53 @@
+---
+tinybuero: "glidedeck/1"
+title: "Community garden: quarterly review"
+lang: "en-AU"
+theme: "default"
+glide: "horizontal"
+transition: "glide"
+card-numbers: "number-of-total"
+---
+
+::card{id=cover layout=title background=accent}
+
+# Community garden
+
+Quarterly review, October to December 2026
+
+:::notes
+Welcome everyone. This takes about five minutes.
+:::
+
+::card{layout=content}
+
+## What went well
+
+- 18 new members, mostly through friends
+- The tool shed finally has a roof
+- First honey harvest: 11 jars
+
+::card{id=members layout=statement background=accent-soft}
+
+**42%** of new members joined because a friend brought them along.
+
+:::notes
+This is the number to remember. Word of mouth is our best channel.
+:::
+
+::card{layout=content}
+
+## Next quarter
+
+1. Plant the winter beds
+2. Fix the water tank pump
+3. Open day in March
+
+:::box{x=24 y=470 w=312 h=130 anchor=bottom style=card}
+**Help wanted:** anyone handy with pumps, talk to Sam.
+:::
+
+::card{layout=title background=inverse number=false}
+
+# Thank you
+
+Questions and ideas welcome.
