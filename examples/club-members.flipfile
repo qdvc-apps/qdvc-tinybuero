@@ -1,0 +1,25 @@
+---
+tinybuero: "flipfile/1"
+title: "Community garden members"
+lang: "en-AU"
+sort: "Name"
+group: "Plot"
+---
+
+:::fields
+Name type=text role=title
+Plot type=choice options="North,South,Orchard" role=subtitle
+Phone type=phone
+Email type=email
+Joined type=date
+"Key holder" type=boolean
+Notes type=longtext
+:::
+
+:::records
+Name,Plot,Phone,Email,Joined,Key holder,Notes
+Ada Lovelace,North,+61 400 000 001,ada@example.org,2024-03-02,true,Runs the seed swap
+Grace Hopper,Orchard,+61 400 000 002,grace@example.org,2025-11-19,false,
+Mary Somerville,South,+61 400 000 003,mary@example.org,2026-01-10,true,"Bees, honey and the pump"
+Sam Okafor,South,+61 400 000 004,,2026-10-05,false,Ask about the water tank
+:::

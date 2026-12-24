@@ -21,7 +21,7 @@ card to card; the editor works like a slide editor with a portrait canvas.
 
 The body is a sequence of cards. Each card starts with a `card` leaf
 directive on its own line and runs until the next `::card` (or the end of
-the cards, before any attachments):
+the file):
 
 ```text
 ::card{layout=title background=accent}
@@ -49,7 +49,7 @@ October to December
 | --- | --- | --- | --- | --- |
 | 1 | `id` | `[a-z0-9][a-z0-9-]*` | none | Stable name for links (`deck.glidedeck#results`). Optional; cards are also addressable as `#card-<n>` |
 | 2 | `layout` | `title`, `content`, `statement`, `hero`, `blank` | `content` | How the flow content is placed (§3) |
-| 3 | `background` | theme colour token, `#RRGGBB`, `attachment:<id>` or a relative image path | `surface` | Card background |
+| 3 | `background` | theme colour token, `#RRGGBB`, or an image (`image:<entry>`, COMMON.md §9) | `surface` | Card background |
 | 4 | `number` | `true`, `false` | `false` on `title` cards, else `true` | Whether this card shows its number, when the deck shows numbers |
 
 Theme colour tokens: `surface`, `surface-alt`, `accent`, `accent-soft`,
@@ -139,8 +139,8 @@ itself.
 - Every element's layout sits on one line (`::card{…}`, `:::box{…}`), so a
   move or resize is a one-line change.
 - Text is ordinary Markdown, so wording changes read like prose diffs.
-- Images live at the end of the file (or in separate files), so they don't
-  interleave with the text.
+- Images live in the sidecar file (COMMON.md §9), so binary data never
+  interleaves with the text.
 
 ## 6. Example
 

@@ -2,11 +2,13 @@
 
 Status: **draft 0** (not yet frozen; breaking changes are still allowed).
 
-Longpages, glidedecks and stacksheets are all written in *TinyBüro
-Markdown*. This document defines what they have in common. Each type's own
-document ([LONGPAGE.md](LONGPAGE.md), [GLIDEDECK.md](GLIDEDECK.md),
-[STACKSHEET.md](STACKSHEET.md)) adds its front-matter keys, its directives
-and its rendering rules.
+Longpages and glidedecks are written in *TinyBüro Markdown*, and the
+records files of the record viewer (working name *flipfile*, see
+[CONCEPT.md §4](../CONCEPT.md#4-structured-data-the-record-viewer)) use its
+front matter, directives and image handling. This document defines what
+they have in common. Each type's own document ([LONGPAGE.md](LONGPAGE.md),
+[GLIDEDECK.md](GLIDEDECK.md)) adds its front-matter keys, its directives and
+its rendering rules.
 
 The key words "must", "should" and "may" are used in the sense of RFC 2119.
 
@@ -32,12 +34,10 @@ tinybuero: longpage/1
                           ← body: CommonMark + extensions + directives
 # Heading
 
-Paragraph…
-
-:::attachment{…}          ← attachments, if any, at the end
-…
-:::
+Paragraph with an image: ![…](image:5f0c…e1.jpg)
 ```
+
+Images live in a sidecar ZIP file next to the document (§9).
 
 ## 3. Front matter
 
@@ -56,8 +56,8 @@ Paragraph…
   quoting isn't strictly necessary. Numbers and `true`/`false` are unquoted.
 - Keys are lowercase `kebab-case`.
 - The required key `tinybuero` names the document type and the format's
-  major version, as a quoted string: `"longpage/1"`, `"glidedeck/1"` or
-  `"stacksheet/1"`. A reader that meets a major version it doesn't know must
+  major version, as a quoted string: `"longpage/1"` or `"glidedeck/1"`
+  (and, once named, the records type). A reader that meets a major version it doesn't know must
   open the file read-only and say so.
 - Unknown keys must be preserved, with their values and order, when the
   file is saved.
@@ -107,7 +107,7 @@ A paragraph that contains nothing but a single image is a **figure**. The
 image's title, if present, is its caption:
 
 ```markdown
-![A harbour at dusk](attachment:harbour "Hobart, after the rain")
+![A harbour at dusk](image:0b9a7c64-2f4e-4d1a-9c3b-5e8f1a2d6c70.jpg "Hobart, after the rain")
 ```
 
 This keeps captions readable as plain Markdown elsewhere.
@@ -116,9 +116,11 @@ This keeps captions readable as plain Markdown elsewhere.
 
 An image source is one of:
 
-- `attachment:<id>`: an attachment embedded in the same file (§5),
+- `image:<entry>`: an image in the document's sidecar file (§9). This is
+  the only kind TinyBüro's editor creates.
 - a relative path (`images/harbour.jpg`), resolved against the document's
-  folder,
+  folder: read and shown, for hand-written files, but never created by the
+  editor,
 - an `https:` URL. Remote images are **not loaded** unless the user allows
   it, per document or in settings (for privacy, and because a phone may be
   offline).
@@ -132,9 +134,9 @@ TinyBüro and on GitHub.
 
 ### 4.6 Links between documents
 
-Relative links to `.longpage`, `.glidedeck` and `.stacksheet` files open in
-TinyBüro (in view mode). A glidedeck may be linked to a card with
-`#card-<n>` or `#<card-id>`; a stacksheet to a grid with `#<grid-name>`.
+Relative links to `.longpage` and `.glidedeck` files (and records files)
+open in TinyBüro, in view mode. A glidedeck may be linked to a card with
+`#card-<n>` or `#<card-id>`.
 
 ## 5. Directives
 
@@ -186,7 +188,7 @@ Attributes are `key=value` pairs separated by single spaces inside braces:
 - Keys are lowercase `kebab-case`.
 - A value may be unquoted if it consists only of ASCII letters, digits and
   `_ . - + # % / :` (enough for `image/png`, `#1E6FD9` and
-  `attachment:hero`). Otherwise it is written in double quotes, with `\"`
+  `image:<uuid>.jpg`). Otherwise it is written in double quotes, with `\"`
   and `\\` as the only escapes. Writers quote exactly when this rule
   requires it.
 - `true` and `false` are booleans; a value matching
@@ -207,8 +209,7 @@ Each directive's definition states which kind of content it has:
 - **Markdown**: the content is parsed as TinyBüro Markdown (without further
   directives).
 - **Raw**: the lines are kept as they are, for the directive to interpret
-  (CSV for a grid, base64 for an attachment, calculation lines for a calc
-  block).
+  (for example the CSV rows and field definitions of a records file).
 - **None**: leaf directives.
 
 ### 5.4 Unknown directives
@@ -216,32 +217,6 @@ Each directive's definition states which kind of content it has:
 A directive a reader doesn't know is shown as an "unsupported block"
 placeholder and preserved byte for byte. Unknown directives are how newer
 files remain openable in older apps.
-
-### 5.5 Attachments (shared by all types)
-
-```text
-:::attachment{id=harbour type=image/jpeg name="harbour.jpg"}
-/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8l
-JCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIo
-…
-:::
-```
-
-| Attribute | Required | Meaning |
-| --- | --- | --- |
-| `id` | yes | Unique within the file; `[a-z0-9][a-z0-9-]*`. Referenced as `attachment:<id>`. |
-| `type` | yes | MIME type. v1 readers support `image/png`, `image/jpeg`, `image/webp`, `image/gif` and `image/svg+xml` (SVG rendered without scripts or external references). |
-| `name` | no | Original file name, used when the attachment is moved out to a file. |
-
-- Content: raw base64 (RFC 4648, standard alphabet, with padding), wrapped at
-  76 characters per line.
-- Writers place attachments **after all other content**, so that the text of
-  the document diffs cleanly and attachments that don't change never appear in
-  a diff.
-- Attachments not referenced anywhere are kept (a reader must not silently
-  delete data), but the editor offers to remove them.
-- Writers should downscale photos on insertion (long edge 2048 px by default)
-  to keep files manageable.
 
 ## 6. Writing: canonical style and lossless round trips
 
@@ -287,13 +262,15 @@ option may be added later.
 
 ## 7. File types and identifiers
 
-| | Longpage | Glidedeck | Stacksheet |
+| | Longpage | Glidedeck | Records (working name flipfile) |
 | --- | --- | --- | --- |
-| Extension | `.longpage` | `.glidedeck` | `.stacksheet` |
-| `tinybuero` key | `longpage/1` | `glidedeck/1` | `stacksheet/1` |
-| macOS UTI (exported) | `org.qdvc.tinybuero.longpage` | `org.qdvc.tinybuero.glidedeck` | `org.qdvc.tinybuero.stacksheet` |
-| UTI conforms to | `net.daringfireball.markdown`, `public.plain-text` | same | same |
-| MIME type when sharing | `text/markdown; variant=GFM` (receivers know it); the extension identifies the type | same | same |
+| Extension | `.longpage` | `.glidedeck` | `.flipfile` |
+| Image sidecar (§9) | `.longpage-images` | `.glidedeck-images` | `.flipfile-images` |
+| `tinybuero` key | `longpage/1` | `glidedeck/1` | `flipfile/1` |
+| macOS UTI (exported) | `org.qdvc.tinybuero.longpage` | `org.qdvc.tinybuero.glidedeck` | `org.qdvc.tinybuero.flipfile` |
+| UTI conforms to | `net.daringfireball.markdown`, `public.plain-text` | same | `public.plain-text` |
+| Sidecar UTI | `org.qdvc.tinybuero.images`, conforming to `public.zip-archive`, declared with `NSIsRelatedItemType` (§9.5) | same | same |
+| MIME type when sharing | `text/markdown; variant=GFM` (receivers know it); the extension identifies the type | same | `text/plain` |
 
 App identifiers, following the sibling QDVC apps: Android
 `qdvc.tinybuero.android.app`, macOS `org.qdvc.tinybuero.mac`.
@@ -303,8 +280,14 @@ Recommended `.gitattributes` for repositories that hold TinyBüro files:
 ```gitattributes
 *.longpage   text eol=lf diff=markdown linguist-language=Markdown
 *.glidedeck  text eol=lf diff=markdown linguist-language=Markdown
-*.stacksheet text eol=lf diff=markdown linguist-language=Markdown
+*.flipfile   text eol=lf
+*.longpage-images  binary diff=zip
+*.glidedeck-images binary diff=zip
+*.flipfile-images  binary diff=zip
 ```
+
+With `git config diff.zip.textconv "unzip -l"`, a diff of a sidecar lists
+which images were added or removed instead of saying "binary files differ".
 
 ## 8. Versioning
 
@@ -315,3 +298,99 @@ Recommended `.gitattributes` for repositories that hold TinyBüro files:
   the major version (`longpage/2`).
 - While this specification is at draft status, `/1` may still change
   incompatibly; the first released app freezes it.
+
+## 9. Images: the sidecar file
+
+### 9.1 Why a sidecar
+
+Images are kept out of the text file, so the document stays small, readable
+and cleanly diffable, and binary data never lands in the middle of text.
+All of a document's images travel together in **one** sidecar file, which is
+an ordinary ZIP archive.
+
+### 9.2 Name and location
+
+The sidecar sits in the same folder as the document and has the **same
+name with a different extension**: the document's extension plus
+`-images`.
+
+```text
+trip-notes.longpage
+trip-notes.longpage-images      ← ZIP archive
+pitch.glidedeck
+pitch.glidedeck-images          ← ZIP archive
+```
+
+Why not `trip-notes.longpage.zip`: macOS only lets a sandboxed app open a
+file the user didn't pick if it has the same name as the picked file with a
+different extension ("related items", §9.5). `trip-notes.longpage.zip` has
+a different name (`trip-notes.longpage`), so a sandboxed Mac build couldn't
+read it. The chosen form also sorts directly after its document in every
+file list. Any unzip tool opens it regardless of the extension; renaming a
+copy to `.zip` makes double-click work.
+
+A document without images has no sidecar. The sidecar is created when the
+first image is inserted and deleted when the last one is removed.
+
+### 9.3 Inside the archive
+
+- Flat: no folders. Each entry is one image named
+  **`<uuid>.<ext>`**, where `<uuid>` is a random (version 4) UUID in lower
+  case with hyphens, and `<ext>` is `jpg`, `png`, `webp`, `gif` or `svg`
+  according to the image's actual format.
+  Example: `0b9a7c64-2f4e-4d1a-9c3b-5e8f1a2d6c70.jpg`.
+- Original file names are **not** kept. They can leak private information
+  (`IMG_20261224_Mums_house.jpg`), they collide, and they may contain
+  characters that are awkward in ZIP files and URLs.
+- Nothing else is in the archive: no manifest, no folders, no metadata
+  files. The document's references are the manifest.
+- The document refers to an image by its entry name:
+  `![A harbour at dusk](image:0b9a7c64-2f4e-4d1a-9c3b-5e8f1a2d6c70.jpg)`.
+
+### 9.4 Writing the archive
+
+So that saving a document whose images didn't change doesn't change the
+sidecar's bytes (which would show up as a modified binary file in Git and
+in sync services):
+
+- The sidecar is only rewritten when the set of images changes. Editing
+  text never touches it.
+- Entries are written in name order, with a fixed timestamp
+  (1980-01-01 00:00:00, the earliest a ZIP can hold), no extra fields and no
+  comments, so the same images always produce the same bytes.
+- JPEG, PNG, WebP and GIF entries are **stored** (not compressed; they are
+  already compressed). SVG entries are deflated.
+- The new archive is written to a temporary file and then replaces the old
+  one, so an interrupted save can't leave a half-written archive.
+- When an image is inserted, the editor applies its rotation (EXIF
+  orientation), **removes its metadata** (including GPS location, which
+  phone photos usually carry), and scales it down to 2048 pixels on its long
+  edge unless the user chooses "original size".
+- SVG images are shown without scripts or external references.
+
+### 9.5 Lifecycle and edge cases
+
+- **Removing images.** An image whose reference was deleted during an
+  editing session is removed from the sidecar when that session is saved.
+  Images that were already unreferenced when the document was opened (for
+  example after a hand edit in a text editor) are kept until the user runs
+  **Clean up images**; the app never deletes data it didn't see being
+  deleted.
+- **Missing images.** A reference to an entry that isn't in the sidecar, or
+  a missing sidecar, shows a placeholder with the reference, and is
+  preserved on save.
+- **Rename, move, duplicate, share.** TinyBüro treats the pair as one
+  document: renaming, moving or duplicating a document does the same to its
+  sidecar, and sharing a document shares both files.
+- **macOS.** The sidecar type is declared in the app's `Info.plist` as a
+  related item (`NSIsRelatedItemType`), and the document coordinates access
+  to it through a file presenter whose primary item is the document, so the
+  app keeps working if it is ever sandboxed. (Quick Look extensions don't
+  get related-item access, so Quick Look previews may show image
+  placeholders.)
+- **Android.** When a document is opened through "Open with" or the
+  system's file picker, Android grants access to **that one file only**, not
+  to its sidecar. Images can then only be shown (or added) if the user has
+  granted TinyBüro access to the folder (a workspace). The app shows the
+  text straight away, with a "Show images: allow access to this folder"
+  prompt in place of the images.

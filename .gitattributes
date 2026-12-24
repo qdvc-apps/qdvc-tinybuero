@@ -1,11 +1,20 @@
 * text=auto eol=lf
 
-# TinyBüro documents are Markdown underneath: highlight them as Markdown on
-# GitHub and give diffs Markdown-aware hunk headers.
+# TinyBüro documents. Longpages and glidedecks are Markdown underneath:
+# highlight them as Markdown on GitHub and give diffs Markdown-aware hunk
+# headers.
 *.longpage   text eol=lf diff=markdown linguist-language=Markdown
 *.glidedeck  text eol=lf diff=markdown linguist-language=Markdown
-*.stacksheet text eol=lf diff=markdown linguist-language=Markdown
+*.flipfile   text eol=lf
+
+# Image sidecars are ZIP archives. With
+#   git config diff.zip.textconv "unzip -l"
+# a diff lists the images added or removed.
+*.longpage-images  binary diff=zip
+*.glidedeck-images binary diff=zip
+*.flipfile-images  binary diff=zip
 
 *.png binary
 *.jpg binary
 *.webp binary
+*.icns binary

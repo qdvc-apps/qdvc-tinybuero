@@ -40,13 +40,13 @@ Headings, paragraphs and lists, for a start:
 | --- | --- | --- |
 | Longpage | `.longpage` | Blue |
 | Glidedeck | `.glidedeck` | Orange |
-| Stacksheet | `.stacksheet` | Green |
+| Flipfile (working name) | `.flipfile` | Teal |
 
 On a narrow screen, a wide table scrolls sideways inside its own frame while the first column stays put.
 
 ## Pictures
 
-![A blue card with lines of text](attachment:sample-figure "Pictures can live inside the file, so a longpage is always one file you can send.")
+![The TinyBüro banner](image:3d6f2b1e-8c4a-4f7e-9b2d-6a1c5e8f0d47.jpg "Pictures live in one ZIP file beside the document: welcome.longpage-images.")
 
 ## Code
 
@@ -56,16 +56,8 @@ print("Hello from a longpage")
 
 ## Links
 
-Links to other documents open in TinyBüro, in view mode: see the [example deck](quarterly-review.glidedeck) or the [household budget](household-budget.stacksheet#Costs).
+Links to other documents open in TinyBüro, in view mode: see the [example deck](quarterly-review.glidedeck) or the [club members](club-members.flipfile) records.
 
 ---
 
 *Made with TinyBüro.*
-
-:::attachment{id=sample-figure type=image/png name="sample-figure.png"}
-iVBORw0KGgoAAAANSUhEUgAAAHgAAAA8CAIAAAAiz+n/AAAA2ElEQVR4Xu3YwQnCQBRFUSPWoTvb
-01JsT3d2InYQBuYyhHPWQuTyCY9s18f7xHzn+Y/gT+iI0BGhI0JHhI4IHbnsec73dd/zs9Xcnp91
-/pKLjggdETqy+dbRcNERoSNCR468o+cZWOguOiJ0ROiIHR1x0RGhI0JH7OgRdvS6vDoiQkfs6IiL
-jggdETpy5B09sHbncdERoSNCR+zoiIuOCB0ROnLkHT3PwEJ30RGhI0JH7OiIi44IHRE6YkePsKPX
-5dURETpiR0dcdEToiNARoSNCR4SOCB35AbYxHEhyTHMHAAAAAElFTkSuQmCC
-:::

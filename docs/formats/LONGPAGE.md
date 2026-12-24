@@ -39,9 +39,8 @@ block:
 | Call-out | `> [!NOTE]` … | Types: note, tip, important, warning, caution |
 | Code | fenced block | Monospace, horizontal scroll, no wrapping |
 | Table | GFM table | See §3 |
-| Figure | paragraph with one image | Title becomes the caption |
+| Figure | paragraph with one image | Title becomes the caption; the image lives in the sidecar (COMMON.md §9) |
 | Divider | `---` | |
-| Attachment | `:::attachment` | Not shown as a block; see COMMON.md §5.5 |
 | Unsupported | anything else (raw HTML, unknown directives) | Placeholder, preserved |
 
 A list is one editor block containing its items (so reordering items

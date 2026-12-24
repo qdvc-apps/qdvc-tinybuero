@@ -1,39 +1,45 @@
 # TinyBüro: product concept
 
-Status: draft for discussion (roadmap items 1 and 2). Decisions are tracked
+Status: draft for discussion (roadmap items 1 and 2, revised after the
+first round of feedback). Decisions are tracked
 one by one in [DECISIONS.md](DECISIONS.md); this document explains the
 thinking behind them.
 
-TinyBüro is an office suite reimagined for the phone. It keeps the three
-things people actually use an office suite for (writing, presenting and
-working with numbers) but drops the assumption that the output is a sheet of
-A4 paper or a 16:9 projector. Each document type is shaped by the medium it
-will mostly be read on: a narrow, tall, touch-driven screen.
+TinyBüro is an office suite reimagined for the phone. It keeps what people
+actually use an office suite for (writing, presenting and keeping lists of
+things) but drops the assumption that the output is a sheet of A4 paper, a
+16:9 projector or an endless grid. Each type is shaped by the medium it will
+mostly be used on: a narrow, tall, touch-driven screen.
 
 | Classic | TinyBüro | Extension | Colour | Shape on a phone |
 | --- | --- | --- | --- | --- |
 | Word processor document | **longpage** | `.longpage` | blue | One page that grows downwards, like a well-styled web page |
 | Slide deck | **glidedeck** | `.glidedeck` | orange-red | Full-screen vertical cards you glide through |
-| Spreadsheet | **stacksheet** (working name) | `.stacksheet` | green | A vertical stack of small, named grids and calculations |
+| (none: structured data) | record viewer, working name **flipfile** | `.flipfile` | teal (proposed) | A tappable list of records, each opening to show all its fields, like a card file; the table underneath is one tap away |
+
+There is deliberately **no spreadsheet equivalent** (decided after the first
+round of discussion). Structured data gets its own phone-native type instead
+(§4).
 
 Where umlauts are risky (repository name, app IDs, file names, code
 identifiers) the name is written `tinybuero`.
 
-## 1. Principles that apply to all three
+## 1. Principles that apply to every type
 
 1. **Read first, edit on purpose.** Every document opens read-only. Editing
-   is a mode you enter deliberately and leave visibly (see §5).
+   is a mode you enter deliberately and leave visibly (see §3.3).
 2. **Opening a file never changes it.** Not the line endings, not the key
    order, not a "last opened" timestamp. A file that has only been viewed is
    byte-for-byte what it was. This matters for Git, for sync services and for
    trust.
-3. **One document, one plaintext file.** UTF-8, readable in any text
-   editor, sensible in a Git diff. No sidecar files are required to open a
-   document (see §2.5 for images).
-4. **One grammar for all three formats.** All three are built on the same
-   base: Markdown with YAML front matter and a small set of "directive"
-   blocks (§2). A paragraph is written the same way in a longpage, on a
-   glidedeck card or in a note in a stacksheet, and one parser serves the
+3. **One document, one plaintext file**, plus at most one sidecar ZIP for
+   its images (§2.5). The text is UTF-8, readable in any text editor and
+   sensible in a Git diff, and opens fine even without the sidecar.
+4. **One grammar for the whole suite.** Longpages and glidedecks are
+   Markdown with YAML front matter and a small set of "directive" blocks
+   (§2); records files reuse the same front matter, directive syntax and
+   image sidecar around a CSV table (§4.4). A paragraph is written the same
+   way in a longpage or on a glidedeck card, and one parser serves the
    whole suite.
 5. **Phone-first, not phone-only.** The macOS app is a first-class editor.
    But a document that looks good on a phone is the target, and the desktop
@@ -54,7 +60,7 @@ identifiers) the name is written `tinybuero`.
 | **Markdown + YAML front matter + directives** | Excellent | Excellent for prose, good for structure if every attribute set sits on one line | Achievable with the rules in §2.3 | Good, via directives | Same family as MyST, Docusaurus admonitions, `remark-directive`, Marp |
 | Something new (a custom line format) | Whatever we make it | Whatever we make it | Easy | Easy | No ecosystem, no editor support, no syntax highlighting |
 
-### 2.2 Recommendation: one Markdown dialect for all three types
+### 2.2 Decision: one Markdown dialect for longpages and glidedecks
 
 Use **TinyBüro Markdown**: CommonMark plus the GitHub-flavoured extensions
 (tables, task lists, strikethrough, autolinks), YAML front matter, and the
@@ -130,7 +136,6 @@ syntax highlighting on GitHub and Markdown-aware diff hunk headers locally:
 ```gitattributes
 *.longpage   text eol=lf diff=markdown linguist-language=Markdown
 *.glidedeck  text eol=lf diff=markdown linguist-language=Markdown
-*.stacksheet text eol=lf diff=markdown linguist-language=Markdown
 ```
 
 GitHub will highlight them but not render them as pages, since rendering
@@ -139,23 +144,34 @@ extensions; renaming a longpage to `.md` gives a readable rendering
 anywhere, which is a nice escape hatch. A plain `.md` file can be opened as a
 longpage too (it simply has no front matter).
 
-### 2.5 Images and other attachments (open question)
+### 2.5 Images: one sidecar ZIP per document (decided)
 
-"One plaintext file" and "images" pull against each other. Options:
+Images go into a single **sidecar ZIP** next to the document, with internal
+UUID-based names; original file names are not kept. The full rules are in
+[formats/COMMON.md §9](formats/COMMON.md#9-images-the-sidecar-file). The
+points that shaped them:
 
-| Option | Single file? | Git-friendly? | Phone sharing |
-| --- | --- | --- | --- |
-| A. Relative links to files beside the document (`photo.jpg` or `name.assets/photo.jpg`) | No | Yes: images are real binary files | Poor: sharing one file loses the images |
-| B. Images embedded as base64 in an attachments section at the **end** of the file | Yes | Acceptable: the text diffs stay clean because attachments sit after the content; the repo grows ~33% more than with binaries | Good |
-| C. A zipped package (`.longpage` + images in one archive) | Yes | No: binary | Good |
-
-Recommendation: **support A and B, default to B on Android, offer
-"Move images out to files" / "Embed images" as commands.** B keeps the
-promise that a document is one file you can send in a chat; A is what a Git
-user wants; both are plain text. C is ruled out because it breaks plaintext.
-Embedded attachments use a leaf directive followed by base64 lines wrapped at
-76 characters (COMMON.md §5), so an image that doesn't change never appears
-in a diff.
+- **Name: `report.longpage-images`, not `report.longpage.zip`.** macOS's
+  sandbox lets an app open a file the user didn't pick only if it has the
+  same name as the picked file with a different extension ("related items").
+  The QDVC Mac apps aren't sandboxed today (they are signed ad hoc), but this
+  keeps the door open at no cost, and the sidecar sorts right after its
+  document. It is still an ordinary ZIP that any unzip tool opens.
+- **Entries are `<uuid>.<ext>`**, flat, nothing else in the archive. The
+  document's `image:` references are the manifest.
+- **Reproducible archives.** The sidecar is rewritten only when the set of
+  images changes, with sorted entries, a fixed timestamp and stored
+  (uncompressed) photos, so re-saving a document never produces a spurious
+  binary change in Git or a sync service.
+- **Privacy.** Location and other metadata are stripped from photos on
+  insertion, and photos are scaled to 2048 px on the long edge by default.
+- **The Android catch.** Opening a file through "Open with" or the system
+  picker grants access to that one file, not to the sidecar beside it.
+  Images then need folder access (a workspace grant); the app shows the text
+  at once and offers "Show images: allow access to this folder". Editing
+  images in such a document needs the same grant. This is a platform limit,
+  not a choice, and is worth knowing before step 4.
+- **Sharing** a document from TinyBüro shares both files.
 
 ## 3. Ambiguities in the two defined types
 
@@ -164,8 +180,8 @@ in a diff.
 - **Which blocks in v1?** Headings 1–4 (5 and 6 are allowed but discouraged
   on a phone), paragraphs, bulleted, numbered and task lists, block quotes,
   code blocks, tables, images with optional captions, horizontal rules, and
-  callouts (note, tip, warning, danger). Later: footnotes, maths, embedded
-  stacksheet grids, collapsible sections, a table of contents block.
+  callouts (note, tip, warning, danger). Later: footnotes, maths,
+  collapsible sections, a table of contents block.
 - **What does "web page style" mean in practice?** A single readable column
   (about 70 characters at most on wide screens, edge to edge with comfortable
   margins on phones), GitHub/Bootstrap-like type scale, heading anchors, and
@@ -177,7 +193,7 @@ in a diff.
 - **Theming.** A short list of themes, chosen in front matter, each with a
   light and dark palette. No per-paragraph fonts or colours; colour is
   available through callouts and semantic highlights.
-- **Links between documents.** Relative links (`[budget](budget.stacksheet)`,
+- **Links between documents.** Relative links (`[contacts](club.flipfile)`,
   `[see](notes.longpage#costs)`) open in TinyBüro. Heading anchors use GitHub's
   slug rules so the same links also work if a file is renamed to `.md`.
 - **Exports.** HTML (natural fit), PDF (paginated for printing, with print
@@ -250,95 +266,152 @@ On macOS the same model fits inside the familiar document-window life
 cycle: windows open in view mode, the toolbar has an Edit/Done toggle, and
 autosaving (the macOS norm) only happens while a window is in edit mode.
 
-## 4. The spreadsheet equivalent (roadmap item 2)
+## 4. Structured data: the record viewer
 
-### 4.1 What a spreadsheet is actually used for
+### 4.1 What it is (decided)
 
-You described two uses, and they pull in different directions:
+No spreadsheet equivalent. Instead, a type **exclusively for structured
+data**: rows are records, columns are attributes. It is optimised for
+looking things up and keeping them up to date on a phone, like a Rolodex or
+card file:
 
-1. **A quick and dirty database**: records in rows, attributes in columns,
-   a header row. On a phone, this wants to be a list of cards with a
-   search box and a form for editing one record.
-2. **A 2D canvas for working with numbers**: a small budget, a cost
-   comparison, a quote, a calculation with a few inputs and outputs, where
-   position *is* meaning (a totals row, a block of assumptions in the corner,
-   a second little table to the right).
+- **List**: every record as one tappable row (a title and a subtitle).
+- **Detail**: tap a record to see all of its attributes, labelled, one
+  under the other.
+- **Table**: the underlying grid, for when you want to see everything at
+  once.
 
-A classic spreadsheet does both on one infinite grid. The infinite grid is
-exactly what doesn't fit on a phone: you can see perhaps four columns and
-fifteen rows, and the keyboard takes half of that away the moment you type.
+It is neither a spreadsheet (no formulas, no free-form 2D canvas) nor a
+database (no relations, queries or forms designer): one flat table, shown
+the way a phone wants to show it.
 
-### 4.2 The observation that unlocks it
+### 4.2 How it behaves
 
-When people build canvas-style spreadsheets, they rarely use the infinite
-grid. They make **several small tables** placed near each other: inputs
-here, a breakdown there, totals underneath. Apple Numbers formalised this
-(a sheet is a canvas holding several separate tables). A phone can't show
-them side by side, but it can do what a longpage does: **stack them
-vertically**.
+- **List view** (the default when opening): search box at the top; rows
+  sorted by the title field, with an A–Z fast-scroll index on the right as
+  in a phone's contacts; optional grouping by one field (for example by
+  Category). A row shows the title field, the subtitle field and, if the
+  table has an image field, a thumbnail.
+- **Detail view**: every field with its label. Empty fields are hidden in
+  view mode. Field types make values useful: phone numbers dial, email
+  addresses compose, URLs open, addresses open in maps, dates show in the
+  local format. Swipe left and right to move to the neighbouring records,
+  in list order (this is the card-file flip).
+- **Table view**: the raw grid, with a sticky header row and sticky first
+  column, scrolling both ways. A toggle in the top bar switches between list
+  and table; the table is also where column order and widths are seen.
+- **Editing**: read-only by default, like every TinyBüro type. In edit
+  mode, the detail view turns into a form (one input per field, with the
+  right keyboard for each type) and the list gets "Add record" and swipe to
+  delete. Fields themselves (adding, renaming, retyping) are edited in a
+  separate "Fields" screen, mainly a desktop job.
+- **On the Mac**: a classic three-pane layout (list, detail, and an
+  inspector), plus the full table as an alternative view, closer to Apple's
+  Contacts than to Numbers.
 
-### 4.3 The proposal: a stacksheet
+### 4.3 File format sketch
 
-A **stacksheet** is a vertical stack of blocks:
+To be specified once the name is settled. The proposal:
 
-- **Grids**: small named tables with a familiar A1 addressing system and
-  formulas (`=SUM(B2:B6)`). Each grid is its own little 2D canvas,
-  comfortably phone-sized (guidance: up to about six columns; no hard
-  limit). Grids refer to each other by name: `=Income!B4 - Costs!C9`. A grid
-  with a header row can be switched to a **records view** (each row as a
-  card, with a form for editing), which covers the database use without a
-  separate document type.
-- **Calc lines**: one calculation per line, with the result shown on the
-  right, in the spirit of Soulver or a paper calculation:
-  `Yearly surplus = (Income!B4 - Costs!C9) * 12`. These are the most
-  phone-friendly way to do arithmetic, and often all a "spreadsheet" really
-  needs.
-- **Charts**: a bar, line or pie chart drawn from a grid range.
-- **Notes**: ordinary TinyBüro Markdown (headings, paragraphs, lists), so a
-  stacksheet explains itself the way a well-made spreadsheet never quite
-  manages to.
+```text
+---
+tinybuero: "flipfile/1"
+title: "Club members"
+sort: "Name"
+group: "Team"
+---
 
-It grows vertically like a longpage and uses the same grammar, so the three
-types are siblings rather than strangers. It could also allow a longpage to
-embed a live grid later.
+:::fields
+Name type=text role=title
+Team type=choice options="Juniors,Seniors,Masters" role=subtitle
+Phone type=phone
+Email type=email
+Joined type=date
+Photo type=image
+Notes type=longtext
+:::
 
-### 4.4 Editing numbers on a phone
+:::records
+Name,Team,Phone,Email,Joined,Photo,Notes
+Ada Lovelace,Seniors,+61 400 000 001,ada@example.org,2024-03-02,image:0b9a7c64-2f4e-4d1a-9c3b-5e8f1a2d6c70.jpg,Captain
+Grace Hopper,Masters,+61 400 000 002,grace@example.org,2025-11-19,,
+:::
+```
 
-- **Tap a cell to select, tap again (or Edit) to change it.** The cell
-  editor is a bottom sheet with its own **formula bar and numeric keypad**
-  (digits, operators, parentheses, `SUM`, and a "reference" key). The grid
-  stays visible above it and scrolls so the active cell is never hidden.
-- **Pick references by tapping cells**, including in another grid further
-  up the stack (the sheet collapses, you scroll and tap, it comes back).
-- **Drag-select** with handles, like text selection, for ranges.
-- **Frozen header row and first column** per grid, and pinch to zoom.
-- **Landscape** shows more columns; the stack layout doesn't change.
-- **Records view** edits one record at a time in a form, which is how
-  phone users want to enter data anyway.
+- **Front matter** as in COMMON.md §3. The table's own settings (sort,
+  grouping) live there.
+- **`fields`**: one line per field, in column order: the name (quoted if
+  it contains spaces) and directive-style attributes. Types: `text`,
+  `longtext`, `number`, `currency`, `date`, `time`, `boolean`, `choice`,
+  `phone`, `email`, `url`, `address`, `image`. Roles: `title`, `subtitle`.
+- **`records`**: CSV per RFC 4180 with a header row matching the field
+  names. **One record per line**, so a Git diff of an edit is one changed
+  line, an added record is one added line, and the table is readable in any
+  text editor.
+- **Values are stored locale-independently**: ISO dates (`2024-03-02`), `.`
+  as the decimal point, `true`/`false`. A German user sees `02.03.2024` and
+  `1.234,50 €`; the file says `2024-03-02` and `1234.5`.
+- **Images** use the same sidecar as the other types
+  (`club.flipfile-images`).
+- **Why not Markdown tables or YAML records?** A Markdown table can't hold
+  multi-line notes and diffs badly once cells contain pipes; YAML records
+  diff well field by field but stop looking like a table. CSV keeps "the
+  table underneath" literally true, and every tool on earth can read it.
 
-### 4.5 Naming
+**Plain CSV files** open too: any `.csv` opens in the record viewer
+read-only, with the first row as field names, every field as text and the
+first column as the title. "Save as records file" adds the `fields` block
+(and guesses types, for the user to confirm). That gives TinyBüro a useful
+job on day one with data people already have.
 
-The pattern so far is a word that describes the shape plus the classic
-container word (long + page, glide + deck). Candidates:
+### 4.4 Naming
+
+The suite's pattern is "how you move through it" plus a classic container:
+long + page (you scroll), glide + deck (you swipe). For records the classic
+container is the card file (a Rolodex is a rotary card file), and the
+movement is flipping through cards.
 
 | Name | Reading | For | Against |
 | --- | --- | --- | --- |
-| **stacksheet** | Spread-sheet becomes stack-sheet: instead of spreading wide, it stacks tall | Explains the reimagining in one word; keeps "sheet", so people know what it replaces | "stack" also suggests a call stack to developers |
-| tallystack | A stack of tallies | Playful, distinctive, numbers-flavoured | Loses the "sheet" cue; "tally" suggests counting only |
-| foldsheet | A sheet folded to fit a pocket | Nice image | Suggests folding UI that doesn't exist |
-| pocketgrid | A grid for your pocket | Clear | Generic; "grid" undersells calc lines and notes |
-| gridstack | Stack of grids | Accurate | Already the name of a well-known JavaScript library |
+| **flipfile** | Flip through a card file | Same pattern as the others; evokes the Rolodex; "flip" also covers flipping between list and table, and swiping from record to record in the detail view | "file" is overloaded on computers (every document is a file) |
+| tapfile | Tap a record, see the card | Describes the master-detail gesture exactly | Flat; "tap file" sounds like an action, not a thing |
+| cardfile | The classic name of the object | Instantly understood by anyone who has used one | A plain existing word (and the name of a Windows 3.x accessory), not a reimagining |
+| leafbook | Leaf through a book of records | Pleasant, bookish | "book" suggests pages and reading, not records |
+| tapbase | Tap + database | Signals "data" clearly | Promises database features (relations, queries) that are deliberately absent |
 
-Recommendation: **stacksheet** (`.stacksheet`), singular for the same
-reason as the others: one stacksheet is one sheet, made of stacked grids. It
-is used as the working name throughout these documents until you decide.
+Recommendation: **flipfile** (`.flipfile`), singular like the others: one
+flipfile is one card file. A quick search found no product called
+Flipfile, only similar-sounding ones (FlipDrive, FlipFolder, assorted
+flipbook makers). It is used as the working name in these documents until
+you decide.
 
-### 4.6 What stays out (for now)
+### 4.5 Colour
 
-Pivot tables, macros, conditional formatting beyond simple number formats,
-cell merging, and grids bigger than a few hundred rows (a big data set is
-better kept as a CSV file next to the stacksheet and referenced from it,
-which the format allows as a read-only source).
+The suite has blue and orange-red. The candidates for the third colour
+were green (spreadsheets), purple (Access and LibreOffice Base) or something
+else. Since about 1 in 12 men has red-green colour-vision deficiency, I
+measured how distinct each candidate stays from the other two, using colour
+difference (CIEDE2000) under simulated protanopia and deuteranopia (Machado
+et al., 2009):
+
+| Candidate | Worst-case difference, red-green colour blindness | What goes wrong |
+| --- | --- | --- |
+| Purple `#7C3AED` | 0.5 (indistinguishable) | Becomes the same blue as longpages |
+| Green `#16A34A` | 8.1 | Becomes the same olive as glidedecks |
+| **Teal `#0D9488`** | **22.3** | Stays distinct (turns grey-blue, the others turn blue and olive) |
+
+Recommendation: **teal**. Besides being the most distinguishable, it fits
+the brief of "neither one nor the other": it sits between "spreadsheet" green and
+"database" blue-purple without being either. The icons also differ in
+silhouette (tall page, stacked portrait cards, landscape card file), so
+colour is never the only cue; see `branding/preview/colour-vision.png`.
+
+### 4.6 What stays out
+
+Formulas and calculated fields, relations between tables, multiple tables
+per file, views saved as separate objects, and import from spreadsheets
+beyond CSV. A calculated field (for example "age from birthday") is the
+most likely later addition.
 
 ## 5. Architecture direction (for roadmap items 4 and 5)
 
@@ -350,14 +423,14 @@ thinking.
   where it applies), Swift + SwiftUI/AppKit on macOS (following the sibling
   Mac apps, built with SwiftPM and a build script).
 - **One specification, two cores, one shared test corpus.** The format
-  parsers/serialisers and the formula engine are written once per platform
+  parsers/serialisers and the image sidecar handling are written once per platform
   in a UI-free core module, and both are tested against the same
   `conformance/` folder of input files with expected outputs (parsed block
-  tree as JSON, canonical re-serialisation, computed cell values). This is
+  tree as JSON, canonical re-serialisation, sidecar bytes). This is
   how the other QDVC Mac/Linux pairs share a format, and it avoids
-  introducing Kotlin Multiplatform's toolchain into the Mac build. The cost
-  is writing the formula engine twice; the conformance corpus is what keeps
-  the two honest.
+  introducing Kotlin Multiplatform's toolchain into the Mac build. With the
+  spreadsheet gone, there is no formula engine to write twice, which makes
+  this option clearly cheaper.
 - **Alternative**: Kotlin Multiplatform for the core, consumed by the Mac
   app as an XCFramework. One implementation, but a heavier build on the Mac
   side, and a new toolchain for the QDVC family.
@@ -386,10 +459,14 @@ and relevant here:
   it bites.
 - Compose: insets with one owner per edge, IME handling under edge-to-edge,
   `AnimatedContent` size transforms, scroll state across tabs.
-- macOS: register the three document types as exported UTIs conforming to
+- Android: single-file grants from "Open with" don't extend to the image
+  sidecar (§2.5); expect to need a workspace (folder) grant for images.
+- macOS: register the document types as exported UTIs conforming to
   `public.plain-text` (and Markdown), so Quick Look and text editors can
-  open them.
+  open them; declare the sidecar with `NSIsRelatedItemType`.
 - Formats: YAML 1.1 type guessing (`no`, `on`, `1.10`); CRLF and BOMs from
-  Windows editors; decimal commas in German and other locales (stored
-  numbers and formula separators must be locale-independent, see
-  STACKSHEET.md §4).
+  Windows editors; decimal commas and day-first dates in German and other
+  locales (stored values must be locale-independent, §4.3). When exporting
+  CSV for Excel or Numbers, write a byte-order mark (cursed knowledge entry
+  "CSV for spreadsheets needs a byte-order mark"); the records file itself
+  has none.
