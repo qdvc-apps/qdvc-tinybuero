@@ -1,0 +1,50 @@
+# Flatpak manifest for local use (no Flathub publishing): scripts/build-app.sh
+# builds and installs it for the current user.
+#
+# Sandbox: no network (there is no --share=network, so the app runs in a
+# network namespace of its own with only the loopback interface; check with
+# Flatseal). The home folder (--filesystem=home; narrow or widen it in
+# Flatseal), because a document isn't one file: its images are in a sidecar
+# beside it (COMMON §9), links point at documents beside it, and Save a Copy
+# takes the sidecar along. Through the file chooser portal alone, the app
+# would get the chosen file and nothing next to it. Links open in the
+# desktop's own apps through the OpenURI portal.
+#
+# Everything else is in the GNOME runtime: Python, PyGObject, pycairo,
+# GTK 4, libadwaita and gdk-pixbuf. Building downloads nothing: the only
+# source is this folder, and the runtime is installed beforehand.
+app-id: qdvc.tinybuero.gtk4app
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: qdvc-tinybuero
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+modules:
+  - name: qdvc-tinybuero
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - build
+          - .flatpak-builder
+          - tests
+          - tools
+          - flatpak
+    build-commands:
+      - install -d /app/share/qdvc-tinybuero
+      - cp -r qdvc qdvc_tinybuero.py /app/share/qdvc-tinybuero/
+      - find /app/share/qdvc-tinybuero -name __pycache__ -prune -exec rm -rf {} +
+      - python3 -m compileall -q /app/share/qdvc-tinybuero
+      - install -Dm755 data/qdvc-tinybuero.sh /app/bin/qdvc-tinybuero
+      - install -Dm644 data/qdvc.tinybuero.gtk4app.desktop /app/share/applications/qdvc.tinybuero.gtk4app.desktop
+      - install -Dm644 data/qdvc.tinybuero.gtk4app.metainfo.xml /app/share/metainfo/qdvc.tinybuero.gtk4app.metainfo.xml
+      - install -Dm644 data/qdvc.tinybuero.gtk4app.mime.xml /app/share/mime/packages/qdvc.tinybuero.gtk4app.xml
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/apps data/icons/hicolor/scalable/apps/*.svg
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/mimetypes data/icons/hicolor/scalable/mimetypes/*.svg
+      - install -Dm644 -t /app/share/icons/hicolor/symbolic/apps data/icons/hicolor/symbolic/apps/*.svg

@@ -1,0 +1,8 @@
+# Flatpak build, state and bundle (scripts/build-app.sh)
+build/
+.flatpak-builder/
+flatpak/.*.yml
+
+# Python
+__pycache__/
+*.pyc

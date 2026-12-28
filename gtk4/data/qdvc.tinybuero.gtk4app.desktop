@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=TinyBüro
+GenericName=Office Suite
+Comment=Longpages, glidedecks and flipfiles: an office suite reimagined for the phone
+Exec=qdvc-tinybuero %F
+Icon=qdvc.tinybuero.gtk4app
+Terminal=false
+Categories=Office;WordProcessor;Presentation;
+MimeType=application/x-tinybuero-longpage;application/x-tinybuero-glidedeck;application/x-tinybuero-flipfile;text/markdown;text/csv;
+Keywords=longpage;glidedeck;flipfile;markdown;slides;deck;records;csv;document;
+StartupNotify=true
+StartupWMClass=qdvc-tinybuero

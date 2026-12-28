@@ -274,7 +274,10 @@ option may be added later.
 | MIME type when sharing | `text/markdown; variant=GFM` (receivers know it); the extension identifies the type | same | `text/plain` |
 
 App identifiers, following the sibling QDVC apps: Android
-`qdvc.tinybuero.android.app`, macOS `org.qdvc.tinybuero.mac`.
+`qdvc.tinybuero.android.app`, macOS `org.qdvc.tinybuero.mac`, GNOME
+`qdvc.tinybuero.gtk4app` (D34), whose Linux MIME types are
+`application/x-tinybuero-longpage`, `-glidedeck`, `-flipfile` and, for
+sidecars, `-images` (D36).
 
 Recommended `.gitattributes` for repositories that hold TinyBüro files:
 

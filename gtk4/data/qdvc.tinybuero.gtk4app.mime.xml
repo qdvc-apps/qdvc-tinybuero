@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  TinyBüro's document types (docs/formats/COMMON.md §7). Installed by the
+  Flatpak as share/mime/packages/qdvc.tinybuero.gtk4app.xml, which Flatpak
+  exports because it is named after the app ID. The icons are named with the
+  app ID as their prefix for the same reason, so each type names its icon
+  rather than relying on the generic name derived from the MIME type.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-tinybuero-longpage">
+    <comment>TinyBüro longpage</comment>
+    <sub-class-of type="text/markdown"/>
+    <icon name="qdvc.tinybuero.gtk4app-longpage"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.longpage"/>
+  </mime-type>
+  <mime-type type="application/x-tinybuero-glidedeck">
+    <comment>TinyBüro glidedeck</comment>
+    <sub-class-of type="text/markdown"/>
+    <icon name="qdvc.tinybuero.gtk4app-glidedeck"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.glidedeck"/>
+  </mime-type>
+  <mime-type type="application/x-tinybuero-flipfile">
+    <comment>TinyBüro flipfile</comment>
+    <sub-class-of type="text/plain"/>
+    <icon name="qdvc.tinybuero.gtk4app-flipfile"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.flipfile"/>
+  </mime-type>
+  <mime-type type="application/x-tinybuero-images">
+    <comment>TinyBüro document images</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="package-x-generic"/>
+    <glob pattern="*.longpage-images"/>
+    <glob pattern="*.glidedeck-images"/>
+    <glob pattern="*.flipfile-images"/>
+  </mime-type>
+</mime-info>

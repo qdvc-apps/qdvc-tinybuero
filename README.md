@@ -25,7 +25,7 @@ written `tinybuero`.
 
 ## Status
 
-The formats and branding are done, and both apps have a first version:
+The formats and branding are done, and all three apps have a first version:
 
 - [Android](android/): opens all three types (and plain `.md` and `.csv`
   files), shows them read-only, presents glidedecks, and has a lightweight
@@ -34,17 +34,23 @@ The formats and branding are done, and both apps have a first version:
   Flipfiles depending on the document, with ordinary Mac document windows,
   an inspector, in-place block editing, a slide-editor layout for decks with
   a presenter window, and a Contacts-like layout for records.
+- [GNOME](gtk4/): the same app for Linux desktops, with GTK 4 and
+  libadwaita, as a Flatpak: a window per document that becomes Longpages,
+  Glidedecks or Flipfiles, in-place block editing, the slide-editor layout
+  with presenting, the Contacts-like layout with the table, and an
+  inspector. It runs and its tests pass; its Flatpak hasn't been built yet.
 
-Neither has been compiled yet (see each README). To build one and install
-it, from the top of the repository:
+The Android and Mac apps haven't been compiled yet (see each README). To
+build one and install it, from the top of the repository:
 
 ```sh
 scripts/build-app.sh android --install --java-home ~/android-studio/jbr
 scripts/build-app.sh mac --install
+scripts/build-app.sh gnome --install
 ```
 
-or run `scripts/build-app.sh --install …` from inside `android/` or `macos/`,
-as in the other QDVC apps. See the [roadmap](docs/ROADMAP.md) for what's next.
+or run `scripts/build-app.sh --install …` from inside `android/`, `macos/`
+or `gtk4/`, as in the other QDVC apps. See the [roadmap](docs/ROADMAP.md) for what's next.
 
 ## Repository layout
 
@@ -56,7 +62,8 @@ as in the other QDVC apps. See the [roadmap](docs/ROADMAP.md) for what's next.
 | [`docs/formats/`](docs/formats/) | Format specifications: [common base](docs/formats/COMMON.md), [longpage](docs/formats/LONGPAGE.md), [glidedeck](docs/formats/GLIDEDECK.md), [flipfile](docs/formats/FLIPFILE.md) |
 | [`android/`](android/) | The Android app (Kotlin, Jetpack Compose) |
 | [`macos/`](macos/) | The Mac app (Swift, SwiftUI and AppKit, SwiftPM) |
-| [`scripts/`](scripts/) | `build-app.sh`, which builds and installs either app |
+| [`gtk4/`](gtk4/) | The GNOME app (Python, GTK 4 and libadwaita, Flatpak) |
+| [`scripts/`](scripts/) | `build-app.sh`, which builds and installs any of the apps |
 | [`examples/`](examples/) | Example documents, including an image sidecar |
 | [`branding/`](branding/) | Icons, wordmark, palette and the script that draws them |
 | [`tools/`](tools/) | Small reference tools (image sidecar builder) |

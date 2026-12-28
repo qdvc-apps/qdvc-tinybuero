@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>qdvc.tinybuero.gtk4app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>TinyBüro</name>
+  <summary>Longpages, glidedecks and flipfiles</summary>
+  <url type="homepage">https://github.com/qdvc-apps/qdvc-tinybuero</url>
+  <developer id="io.github.qdvc_apps">
+    <name>QDVC</name>
+  </developer>
+  <description>
+    <p>
+      An office suite reimagined for the phone, with a desktop editor: longpages instead of word-processor
+      documents (one page that grows downwards, like a well-made web page), glidedecks instead of slide decks
+      (full-screen portrait cards you glide through), and flipfiles for lists of records (a card file, with the
+      table underneath).
+    </p>
+    <p>
+      Every document opens read-only. Editing is something you switch on deliberately, so a stray click can't
+      change a document you only meant to read. Documents are plain text (Markdown or CSV with YAML front
+      matter), so they open in any text editor and diff cleanly in Git; a document's images sit beside it in one
+      ZIP file.
+    </p>
+  </description>
+  <launchable type="desktop-id">qdvc.tinybuero.gtk4app.desktop</launchable>
+  <provides>
+    <mediatype>application/x-tinybuero-longpage</mediatype>
+    <mediatype>application/x-tinybuero-glidedeck</mediatype>
+    <mediatype>application/x-tinybuero-flipfile</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" date="2026-12-29"/>
+  </releases>
+</component>

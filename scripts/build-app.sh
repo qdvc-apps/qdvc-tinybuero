@@ -6,11 +6,13 @@
 #
 #   android/scripts/build-app.sh --install --java-home ~/android-studio/jbr
 #   macos/scripts/build-app.sh --install
+#   gtk4/scripts/build-app.sh --install
 #
 # From here, name the platform first:
 #
 #   scripts/build-app.sh android --install --java-home ~/android-studio/jbr
 #   scripts/build-app.sh mac --install
+#   scripts/build-app.sh gnome --install     (also: gtk4, linux)
 #
 # Without a platform, the options go to the Android script (as before the
 # Mac app existed).
@@ -24,10 +26,13 @@ case "${1:-}" in
     android)
         shift
         exec "$HERE/../android/scripts/build-app.sh" "$@" ;;
+    gnome|gtk4|linux)
+        shift
+        exec "$HERE/../gtk4/scripts/build-app.sh" "$@" ;;
     -h|--help)
-        sed -n '2,17p' "$0"
+        sed -n '2,18p' "$0"
         exit 0 ;;
     *)
-        echo "==> Building the Android app (use 'scripts/build-app.sh mac …' for the Mac app)"
+        echo "==> Building the Android app (use 'scripts/build-app.sh mac …' or 'gnome …' for the others)"
         exec "$HERE/../android/scripts/build-app.sh" "$@" ;;
 esac
