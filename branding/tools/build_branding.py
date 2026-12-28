@@ -1,56 +1,79 @@
 #!/usr/bin/env python3
 """Generate TinyBüro's branding artwork: SVG masters, PNG renders and previews.
 
-Everything is drawn from the geometry and palette in this file, so a change
-of colour or proportion is made once here and re-run:
+Everything is drawn from the geometry in this file, the colours in
+../palette.json and the bundled League Spartan font (../fonts, SIL OFL), so
+a change is made once here and re-run:
 
     python3 branding/tools/build_branding.py
 
-Needs: rsvg-convert (librsvg), Pillow, numpy, fontTools, and the Inter
-Display font (OFL) for the wordmark and preview labels. On macOS:
-`brew install librsvg` and `pip install pillow numpy fonttools`.
+Needs: rsvg-convert (librsvg 2.52 or later, for feDropShadow), and Python
+with Pillow, numpy and fontTools. On macOS: `brew install librsvg` and
+`pip3 install pillow numpy fonttools`.
 """
 
 import json
 import math
 import os
 import subprocess
-import sys
 import tempfile
 
 import numpy as np
+from fontTools.pens.basePen import BasePen
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
+
+import angled_icons
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SVG = os.path.join(ROOT, "svg")
 PNG = os.path.join(ROOT, "png")
 PREVIEW = os.path.join(ROOT, "preview")
-
-FONT_DIRS = ["/usr/share/fonts/opentype/inter", "/Library/Fonts",
-             os.path.expanduser("~/Library/Fonts")]
+FONTS = os.path.join(ROOT, "fonts")
 
 with open(os.path.join(ROOT, "palette.json"), encoding="utf-8") as f:
     PAL = json.load(f)
-
-INK = PAL["neutral"]["ink"]
-PAPER = PAL["neutral"]["paper"]
-LONG = PAL["longpage"]
-GLIDE = PAL["glidedeck"]
-RECORDS = PAL["records-candidates"]
+B, LP, GD, FF = PAL["brand"], PAL["longpage"], PAL["glidedeck"], PAL["flipfile"]
+INK, PAPER = B["ink"], B["paper"]
 
 
 # ----------------------------------------------------------------- helpers
 
-def svg_doc(body, size=1024, defs=""):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" '
-            f'height="{size}" viewBox="0 0 1024 1024">\n'
-            + (f"<defs>{defs}</defs>\n" if defs else "")
-            + body + "\n</svg>\n")
+def svg_doc(defs, body):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="1024" '
+            'height="1024" viewBox="0 0 1024 1024">\n'
+            f"<defs>{defs}</defs>\n{body}\n</svg>\n")
 
 
-def rrect(x, y, w, h, r, fill, extra=""):
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" '
-            f'fill="{fill}" {extra}/>')
+def lin(gid, stops, x1=0, y1=0, x2=0, y2=1):
+    s = "".join(f'<stop offset="{o}" stop-color="{c}"'
+                + (f' stop-opacity="{a}"' if a is not None else "") + "/>"
+                for o, c, a in stops)
+    return (f'<linearGradient id="{gid}" x1="{x1}" y1="{y1}" x2="{x2}" '
+            f'y2="{y2}">{s}</linearGradient>')
+
+
+def rad(gid, stops, cx=0.5, cy=0.5, r=0.5, fx=None, fy=None):
+    s = "".join(f'<stop offset="{o}" stop-color="{c}"'
+                + (f' stop-opacity="{a}"' if a is not None else "") + "/>"
+                for o, c, a in stops)
+    f = (f' fx="{fx}" fy="{fy}"' if fx is not None else "")
+    return (f'<radialGradient id="{gid}" cx="{cx}" cy="{cy}" r="{r}"{f}>'
+            f"{s}</radialGradient>")
+
+
+def shadow(fid, dy, blur, opacity, colour="#0B0026"):
+    return (f'<filter id="{fid}" x="-30%" y="-30%" width="160%" height="170%">'
+            f'<feDropShadow dx="0" dy="{dy}" stdDeviation="{blur}" '
+            f'flood-color="{colour}" flood-opacity="{opacity}"/></filter>')
+
+
+def rr(x, y, w, h, r, fill, extra=""):
+    return (f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" '
+            f'rx="{r:.1f}" fill="{fill}" {extra}/>')
 
 
 def write(name, text):
@@ -66,8 +89,8 @@ def render(svg_path, px, out_path):
 
 
 def render_img(svg_path, px):
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as t:
-        tmp = t.name
+    fd, tmp = tempfile.mkstemp(suffix=".png")
+    os.close(fd)
     render(svg_path, px, tmp)
     im = Image.open(tmp).convert("RGBA")
     im.load()
@@ -75,267 +98,410 @@ def render_img(svg_path, px):
     return im
 
 
-def font(size, weight="SemiBold"):
-    for d in FONT_DIRS:
-        p = os.path.join(d, f"InterDisplay-{weight}.otf")
-        if os.path.exists(p):
-            return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
+def font_file(weight):
+    return os.path.join(FONTS, f"LeagueSpartan-{weight}-latin.ttf")
+
+
+def pil_font(size, weight="Bold"):
+    return ImageFont.truetype(font_file(weight), size)
+
+
+# -------------------------------------------------- the ü from the font
+# League Spartan's lowercase u has no tail (it is symmetric), so the bowl
+# reads as a smile and the umlaut's dots as eyes.
+
+class _Bounds(BasePen):
+    pass
+
+
+def glyph_parts(char, weight="ExtraBold"):
+    """Return (body path commands in font units, list of dot circles
+    (cx, cy, r)) for a glyph, splitting off contours above the x-height."""
+    f = TTFont(font_file(weight))
+    gs = f.getGlyphSet()
+    name = f.getBestCmap()[ord(char)]
+    rec = DecomposingRecordingPen(gs)
+    gs[name].draw(rec)
+    contours, cur = [], []
+    for op, args in rec.value:
+        cur.append((op, args))
+        if op in ("closePath", "endPath"):
+            contours.append(cur)
+            cur = []
+    xh = f["OS/2"].sxHeight
+    body, dots = [], []
+    for c in contours:
+        bp = BoundsPen(gs)
+        for op, args in c:
+            getattr(bp, op)(*args)
+        x0, y0, x1, y1 = bp.bounds
+        if y0 > xh * 0.98:
+            dots.append(((x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) / 2))
+        else:
+            body.append(c)
+    return f, gs, body, dots, f["hmtx"][name][0]
+
+
+def contours_to_d(gs, contours, sx, tx, ty):
+    """SVG path data for font contours, scaled by sx, y flipped, then
+    translated."""
+    class T(SVGPathPen):
+        def _tr(self, p):
+            return (p[0] * sx + tx, -p[1] * sx + ty)
+
+        def _moveTo(self, p):
+            super()._moveTo(self._tr(p))
+
+        def _lineTo(self, p):
+            super()._lineTo(self._tr(p))
+
+        def _curveToOne(self, a, b, c):
+            super()._curveToOne(self._tr(a), self._tr(b), self._tr(c))
+
+        def _qCurveToOne(self, a, b):
+            super()._qCurveToOne(self._tr(a), self._tr(b))
+    pen = T(gs)
+    for c in contours:
+        for op, args in c:
+            getattr(pen, op)(*args)
+    return pen.getCommands()
+
+
+def _stem_width(gs, body, by0, by1):
+    """Width of the u's left stem, measured on a horizontal line through
+    the upper part of the glyph."""
+    class Flat(BasePen):
+        def __init__(self, gs):
+            super().__init__(gs)
+            self.segs, self.cur = [], None
+
+        def _moveTo(self, p):
+            self.cur = p
+            self.start = p
+
+        def _lineTo(self, p):
+            self.segs.append((self.cur, p))
+            self.cur = p
+
+        def _curveToOne(self, a, b, c):
+            p0 = self.cur
+            prev = p0
+            for t in [i / 16 for i in range(1, 17)]:
+                mt = 1 - t
+                q = (mt ** 3 * p0[0] + 3 * mt * mt * t * a[0] + 3 * mt * t * t * b[0] + t ** 3 * c[0],
+                     mt ** 3 * p0[1] + 3 * mt * mt * t * a[1] + 3 * mt * t * t * b[1] + t ** 3 * c[1])
+                self.segs.append((prev, q))
+                prev = q
+            self.cur = c
+
+        def _qCurveToOne(self, a, b):
+            p0 = self.cur
+            prev = p0
+            for t in [i / 16 for i in range(1, 17)]:
+                mt = 1 - t
+                q = (mt * mt * p0[0] + 2 * mt * t * a[0] + t * t * b[0],
+                     mt * mt * p0[1] + 2 * mt * t * a[1] + t * t * b[1])
+                self.segs.append((prev, q))
+                prev = q
+            self.cur = b
+
+        def _closePath(self):
+            if self.cur != self.start:
+                self.segs.append((self.cur, self.start))
+    pen = Flat(gs)
+    for c in body:
+        for op, args in c:
+            getattr(pen, op)(*args)
+    yl = by0 + (by1 - by0) * 0.8
+    xs = sorted(a[0] + (yl - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+                for a, b in pen.segs if (a[1] - yl) * (b[1] - yl) < 0)
+    return xs[1] - xs[0]
+
+
+def smiley_u(cx, cy, height, pid, dark=False, flat_colour=None, eye_scale=1.0):
+    """The suite mark: League Spartan ExtraBold ü, centred on (cx, cy) with
+    the given total height. Returns (defs, body)."""
+    f, gs, body, dots, adv = glyph_parts("ü")
+    bp = BoundsPen(gs)
+    for c in body:
+        for op, args in c:
+            getattr(bp, op)(*args)
+    bx0, by0, bx1, by1 = bp.bounds
+    # Eyes: one over each stem, sized from the stem width, so the mark
+    # reads as a face rather than a letter with two small dots.
+    stem = _stem_width(gs, body, by0, by1)
+    er = stem * 0.56 * eye_scale
+    ey = max(y for x, y, r in dots)
+    dots = [(bx0 + stem / 2, ey, er), (bx1 - stem / 2, ey, er)]
+    top = max(y + r for x, y, r in dots)
+    s = height / (top - by0)
+    gx = (bx0 + bx1) / 2
+    tx = cx - gx * s
+    ty = cy + (top + by0) / 2 * s
+    d = contours_to_d(gs, body, s, tx, ty)
+    eyes = [(x * s + tx, -y * s + ty, r * s) for x, y, r in sorted(dots)]
+    if flat_colour:
+        body_svg = f'<path d="{d}" fill="{flat_colour}"/>' + "".join(
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{flat_colour}"/>'
+            for x, y, r in eyes)
+        return "", body_svg
+    if dark:
+        ufill = [(0, "#FFFFFF", None), (1, "#E4DEF6", None)]
+        eye_cols = [(LP["on-dark"], LP["base"]), (GD["on-dark"], GD["base"])]
+    else:
+        ufill = [(0, "#2C0D86", None), (0.6, INK, None), (1, "#10003B", None)]
+        eye_cols = [(LP["light"], LP["base"]), (GD["light"], GD["base"])]
+    defs = (lin(f"{pid}u", ufill)
+            + lin(f"{pid}gloss", [(0, "#FFFFFF", 0.28), (0.45, "#FFFFFF", 0)])
+            + shadow(f"{pid}sh", 0.012 * height * 1.0 + 6, 0.012 * height + 5,
+                     0.30, "#0B0026"))
+    parts = [f'<g filter="url(#{pid}sh)">',
+             f'<path d="{d}" fill="url(#{pid}u)"/>']
+    if not dark:
+        parts.append(f'<path d="{d}" fill="url(#{pid}gloss)"/>')
+    for i, ((x, y, r), (hi, base)) in enumerate(zip(eyes, eye_cols)):
+        defs += rad(f"{pid}e{i}", [(0, hi, None), (0.55, base, None),
+                                   (1, base, None)], cx=0.38, cy=0.32, r=0.75)
+        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" '
+                     f'fill="url(#{pid}e{i})"/>')
+        parts.append(f'<ellipse cx="{x - r * 0.32:.1f}" cy="{y - r * 0.40:.1f}" '
+                     f'rx="{r * 0.30:.1f}" ry="{r * 0.18:.1f}" fill="#FFFFFF" '
+                     f'fill-opacity="0.75" transform="rotate(-30 '
+                     f'{x - r * 0.32:.1f} {y - r * 0.40:.1f})"/>')
+    parts.append("</g>")
+    return defs, "".join(parts)
+
+
+# ------------------------------------------------------------ app icons
+
+def tile_defs(pid, dark):
+    if dark:
+        g = lin(f"{pid}tile", [(0, "#3A1693", None), (1, INK, None)])
+    else:
+        g = lin(f"{pid}tile", [(0, "#FFFFFF", None), (1, "#EEE8DE", None)])
+    return g
+
+
+def macos_icon(dark):
+    pid = "md" if dark else "ml"
+    defs = tile_defs(pid, dark) + shadow(f"{pid}tsh", 10, 12, 0.30)
+    md, mb = smiley_u(512, 520, 560, pid, dark=dark)
+    edge = "#FFFFFF" if not dark else "#7A5CE0"
+    body = (rr(100, 100, 824, 824, 185, f"url(#{pid}tile)",
+               f'filter="url(#{pid}tsh)"')
+            + rr(101.5, 101.5, 821, 821, 184, "none",
+                 f'stroke="{edge}" stroke-opacity="0.7" stroke-width="3"')
+            + mb)
+    return svg_doc(defs + md, body)
+
+
+def square_icon(dark):
+    pid = "sd" if dark else "sl"
+    md, mb = smiley_u(512, 520, 640, pid, dark=dark)
+    return svg_doc(tile_defs(pid, dark) + md,
+                   f'<rect width="1024" height="1024" fill="url(#{pid}tile)"/>' + mb)
+
+
+def adaptive_background(dark):
+    pid = "bd" if dark else "bl"
+    return svg_doc(tile_defs(pid, dark),
+                   f'<rect width="1024" height="1024" fill="url(#{pid}tile)"/>')
+
+
+def adaptive_foreground(dark):
+    # 108 dp canvas = 1024 px; the art stays inside the 66 dp safe circle
+    # (radius ~313 px) so no launcher mask clips it.
+    pid = "fd" if dark else "fl"
+    md, mb = smiley_u(512, 516, 470, pid, dark=dark)
+    return svg_doc(md, mb)
+
+
+def adaptive_monochrome():
+    _, mb = smiley_u(512, 516, 470, "mono", flat_colour="#000000")
+    return svg_doc("", mb)
+
+
+# ------------------------------------------------- the three app icons
+# Following qdvc-markdown-notebook's launcher icon: the object sits on a
+# full-bleed background of its own colour (a diagonal gradient with a soft
+# highlight from the top left), and each platform shapes that background
+# its own way (Android launchers mask it; on macOS it is a rounded square).
+
+KINDS = {
+    "longpages": dict(name="Longpages", colour=LP, bg=("#5CC3F5", LP["dark"]),
+                      obj=lambda box, shadow=True: angled_icons.longpages(LP, B, box, shadow)),
+    "glidedecks": dict(name="Glidedecks", colour=GD, bg=("#F06A82", "#9E0C2A"),
+                       obj=lambda box, shadow=True: angled_icons.glidedecks(GD, box, shadow)),
+    "flipfiles": dict(name="Flipfiles", colour=FF, bg=("#5A36C2", "#0E0036"),
+                      obj=lambda box, shadow=True: angled_icons.flipfiles(FF, box, shadow)),
+}
+
+
+def bg_defs(pid, kind):
+    a, b = KINDS[kind]["bg"]
+    return (lin(f"{pid}bg", [(0, a, None), (1, b, None)], 0, 0, 1, 1)
+            + rad(f"{pid}hi", [(0, "#FFFFFF", 0.28), (1, "#FFFFFF", 0)],
+                  cx=0.3, cy=0.2, r=0.75))
+
+
+def type_macos(kind):
+    pid = f"m{kind[:2]}"
+    clip = f'<clipPath id="{pid}c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>'
+    od, ob = KINDS[kind]["obj"]((205, 185, 819, 835))
+    body = (f'<g filter="url(#{pid}sh)">'
+            + rr(100, 100, 824, 824, 185, f"url(#{pid}bg)") + "</g>"
+            + f'<g clip-path="url(#{pid}c)">'
+            + rr(100, 100, 824, 824, 0, f"url(#{pid}hi)") + "</g>"
+            + rr(101.5, 101.5, 821, 821, 184, "none",
+                 'stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"')
+            + ob)
+    return svg_doc(bg_defs(pid, kind) + clip + shadow(f"{pid}sh", 10, 12, 0.30) + od, body)
+
+
+def type_square(kind):
+    pid = f"s{kind[:2]}"
+    od, ob = KINDS[kind]["obj"]((170, 150, 854, 870))
+    return svg_doc(bg_defs(pid, kind) + od,
+                   rr(0, 0, 1024, 1024, 0, f"url(#{pid}bg)")
+                   + rr(0, 0, 1024, 1024, 0, f"url(#{pid}hi)") + ob)
+
+
+def type_adaptive_background(kind):
+    pid = f"b{kind[:2]}"
+    return svg_doc(bg_defs(pid, kind), rr(0, 0, 1024, 1024, 0, f"url(#{pid}bg)")
+                   + rr(0, 0, 1024, 1024, 0, f"url(#{pid}hi)"))
+
+
+def type_adaptive_foreground(kind):
+    # inside the 66 dp safe circle of the 108 dp canvas
+    od, ob = KINDS[kind]["obj"]((272, 262, 752, 762))
+    return svg_doc(od, ob)
+
+
+def type_adaptive_monochrome(kind):
+    """Android 13+ themed icon: the object's silhouette (no floor shadow)."""
+    od, ob = KINDS[kind]["obj"]((272, 262, 752, 762), shadow=False)
+    f = (f'<filter id="mono{kind}"><feFlood flood-color="#000000"/>'
+         f'<feComposite in2="SourceAlpha" operator="in"/></filter>')
+    return svg_doc(od + f, f'<g filter="url(#mono{kind})">{ob}</g>')
 
 
 # ------------------------------------------------------ document icons
-# All three share one optical box (about 720 x 880 in a 1024 canvas) and a
-# white interior drawing language, but each has its own silhouette, so they
-# stay distinguishable without colour (colour-vision deficiency, monochrome
-# contexts, tiny sizes).
+# A page with a folded corner, with the app's icon as an emblem in the
+# bottom-left corner, in the manner of Microsoft Office's document icons.
+# The page carries a faint hint of the document type in the type's colour.
 
-def longpage_icon(c):
-    """A tall page whose text fades towards the bottom edge, with a scroll
-    thumb and a "more below" chevron: the page keeps going."""
-    x0, y0, w, h, r = 242, 72, 540, 880, 72
-    x1, y1 = x0 + w, y0 + h
-    parts = [rrect(x0, y0, w, h, r, c["base"]),
-             rrect(x0 + 70, 178, 300, 76, 22, "#FFFFFF")]
-    widths = [380, 330, 370, 260, 380, 320]
-    opac = [0.95, 0.95, 0.9, 0.75, 0.55, 0.35]
-    y = 318
-    for lw, op in zip(widths, opac):
-        parts.append(rrect(x0 + 70, y, lw, 46, 23, "#FFFFFF",
-                           f'fill-opacity="{op}"'))
-        y += 88
-    cx, cy = x0 + w / 2, 866
-    parts.append(f'<path d="M{cx - 58},{cy - 26} L{cx},{cy + 26} '
-                 f'L{cx + 58},{cy - 26}" fill="none" stroke="#FFFFFF" '
-                 f'stroke-width="34" stroke-linecap="round" '
-                 f'stroke-linejoin="round"/>')
-    parts.append(rrect(x1 - 50, 318, 18, 200, 9, "#FFFFFF",
-                       'fill-opacity="0.55"'))
-    return svg_doc("\n".join(parts))
+PAGE = dict(x=330, y=86, w=560, h=852, fold=150, r=34)
 
 
-def glidedeck_icon(c):
-    """Three portrait cards, the front one showing a picture, a title and
-    pager dots."""
-    w, h, r = 450, 800, 60
-    cards = [(372, 72, c["light"]), (302, 122, c["mid"]), (232, 172, c["base"])]
-    parts = [rrect(x, y, w, h, r, col) for x, y, col in cards]
-    fx, fy = 232, 172
-    parts.append(rrect(fx + 60, fy + 70, w - 120, 300, 32, "#FFFFFF",
-                       'fill-opacity="0.92"'))
-    parts.append(rrect(fx + 60, fy + 430, 280, 64, 22, "#FFFFFF"))
-    parts.append(rrect(fx + 60, fy + 530, 210, 44, 22, "#FFFFFF",
-                       'fill-opacity="0.75"'))
-    cx, cy = fx + w / 2, fy + 705
-    for i, dx in enumerate((-56, 0, 56)):
-        op = "1" if i == 0 else "0.5"
-        parts.append(f'<circle cx="{cx + dx}" cy="{cy}" r="17" '
-                     f'fill="#FFFFFF" fill-opacity="{op}"/>')
-    return svg_doc("\n".join(parts))
+def page_path():
+    x, y, w, h, f, r = (PAGE[k] for k in ("x", "y", "w", "h", "fold", "r"))
+    return (f"M{x + r},{y} H{x + w - f} L{x + w},{y + f} V{y + h - r} "
+            f"Q{x + w},{y + h} {x + w - r},{y + h} H{x + r} Q{x},{y + h} {x},{y + h - r} "
+            f"V{y + r} Q{x},{y} {x + r},{y} Z")
 
 
-def records_icon(c):
-    """A card file seen from the front: landscape record cards standing one
-    behind the other, the front one holding label/value rows, with the slot
-    notch of a rotary card file at its bottom edge."""
-    parts = [rrect(282, 182, 460, 240, 44, c["light"]),
-             rrect(217, 257, 590, 240, 50, c["mid"])]
-    fx, fy, fw, fh = 152, 332, 720, 520
-    parts.append(notched_card(fx, fy, fw, fh, 56, c["base"], fx + fw / 2))
-    y = fy + 96
-    for vw in (340, 410, 280):
-        parts.append(rrect(fx + 72, y + 6, 130, 34, 17, "#FFFFFF",
-                           'fill-opacity="0.6"'))
-        parts.append(rrect(fx + 236, y, vw, 46, 23, "#FFFFFF"))
-        y += 108
-    return svg_doc("\n".join(parts))
+def page_hint(kind):
+    C = KINDS[kind]["colour"]
+    x0, line = PAGE["x"] + 70, B["text-line"]
+    out = []
+    if kind == "longpages":
+        out.append(rr(x0, 170, 250, 34, 17, C["base"]))
+        y = 240
+        for w in (400, 360, 410, 300, 390, 350, 400, 330, 380, 300):
+            out.append(rr(x0, y, w, 20, 10, line))
+            y += 52
+    elif kind == "glidedecks":
+        for i in range(3):
+            out.append(rr(x0 + i * 128, 160, 108, 180, 16,
+                          C["base"] if i == 0 else C["lighter"]))
+        out.append(rr(x0 + 14, 178, 80, 60, 8, "#FFFFFF", 'fill-opacity="0.85"'))
+        y = 390
+        for w in (400, 360, 410, 300, 390, 340, 380):
+            out.append(rr(x0, y, w, 20, 10, line))
+            y += 52
+    else:
+        out.append(rr(x0, 160, 420, 46, 12, C["base"]))
+        y = 236
+        for _ in range(11):
+            out.append(rr(x0, y + 6, 110, 18, 9, "#C9C0E8"))
+            out.append(rr(x0 + 140, y + 4, 260, 22, 11, line))
+            y += 54
+    return "".join(out)
 
 
-def notched_card(x, y, w, h, r, fill, notch_cx):
-    """A rounded card with a rounded slot cut into the middle of its bottom
-    edge (where a rotary card file's rail passes through)."""
-    x1, y1 = x + w, y + h
-    nw, nh, nr = 64, 46, 20
-    d = (f"M{x + r},{y} H{x1 - r} Q{x1},{y} {x1},{y + r} "
-         f"V{y1 - r} Q{x1},{y1} {x1 - r},{y1} "
-         f"H{notch_cx + nw} V{y1 - nh + nr} "
-         f"Q{notch_cx + nw},{y1 - nh} {notch_cx + nw - nr},{y1 - nh} "
-         f"H{notch_cx - nw + nr} Q{notch_cx - nw},{y1 - nh} "
-         f"{notch_cx - nw},{y1 - nh + nr} V{y1} "
-         f"H{x + r} Q{x},{y1} {x},{y1 - r} V{y + r} Q{x},{y} {x + r},{y} Z")
-    return f'<path d="{d}" fill="{fill}"/>'
-
-
-# ----------------------------------------------------------- app icons
-# Concept A, "the tiny ü": a geometric lowercase ü. Its two dots carry the
-# two document colours, and the bowl is ink (or the records colour).
-# Concept B, "the tiny Büro": a small office block whose three portrait
-# windows (phone screens) are lit in the three document colours.
-
-def monogram(cx, cy, s, u_col, dot_l, dot_r):
-    sw = 150 * s
-    xl, xr = cx - 180 * s, cx + 180 * s
-    top, mid, rr = cy - 90 * s, cy + 90 * s, 180 * s
-    bottom = mid + rr + sw / 2
-    u = (f'<path d="M{xl},{top} V{mid} A{rr},{rr} 0 0 0 {xr},{mid}" '
-         f'fill="none" stroke="{u_col}" stroke-width="{sw}"/>'
-         f'<rect x="{xr - sw / 2}" y="{top}" width="{sw}" '
-         f'height="{bottom - top}" fill="{u_col}"/>')
-    dy, dr = cy - 262 * s, 84 * s
-    dots = (f'<circle cx="{xl}" cy="{dy}" r="{dr}" fill="{dot_l}"/>'
-            f'<circle cx="{xr}" cy="{dy}" r="{dr}" fill="{dot_r}"/>')
-    return u + dots
-
-
-def office(cx, cy, s, body, roof, windows, door):
-    bw, bh = 520 * s, 470 * s
-    x0, y0 = cx - bw / 2, cy - bh / 2 + 40 * s
-    parts = [rrect(x0 - 30 * s, y0 - 60 * s, bw + 60 * s, 70 * s, 24 * s, roof),
-             rrect(x0, y0, bw, bh, 18 * s, body)]
-    ww, wh, gap = 110 * s, 190 * s, 45 * s
-    wx = cx - (3 * ww + 2 * gap) / 2
-    for i, col in enumerate(windows):
-        parts.append(rrect(wx + i * (ww + gap), y0 + 60 * s, ww, wh, 22 * s, col))
-    parts.append(rrect(cx - 60 * s, y0 + bh - 150 * s, 120 * s, 150 * s,
-                       14 * s, door))
-    return "".join(parts)
-
-
-def app_concepts(records_col):
-    return {
-        "a": dict(name="Concept A: the tiny ü",
-                  bg=PAPER,
-                  art=lambda cx, cy, s: monogram(cx, cy, s, INK, LONG["base"],
-                                                 GLIDE["base"]),
-                  mono=lambda cx, cy, s, col: monogram(cx, cy, s, col, col, col)),
-        "a-dark": dict(name="Concept A, dark",
-                       bg=INK,
-                       art=lambda cx, cy, s: monogram(cx, cy, s, PAPER,
-                                                      LONG["on-dark"],
-                                                      GLIDE["on-dark"]),
-                       mono=None),
-        "a-records": dict(name="Concept A, records-coloured bowl",
-                          bg=PAPER,
-                          art=lambda cx, cy, s: monogram(cx, cy, s, records_col,
-                                                         LONG["base"],
-                                                         GLIDE["base"]),
-                          mono=None),
-        "b": dict(name="Concept B: the tiny Büro",
-                  bg=PAL["neutral"]["sky"],
-                  art=lambda cx, cy, s: office(cx, cy, s, INK, INK,
-                                               [LONG["base"], GLIDE["base"],
-                                                records_col], PAPER),
-                  mono=lambda cx, cy, s, col: office(cx, cy, s, col, col,
-                                                     ["#000000"] * 3, "#000000")),
-    }
-
-
-def macos_icon(concept):
-    # Apple's macOS app icon grid: an 824 x 824 rounded square centred in
-    # the 1024 canvas, with a soft shadow below it.
-    defs = ('<filter id="sh" x="-10%" y="-10%" width="120%" height="130%">'
-            '<feDropShadow dx="0" dy="12" stdDeviation="14" '
-            'flood-color="#000" flood-opacity="0.28"/></filter>')
-    tile = rrect(100, 100, 824, 824, 185, concept["bg"], 'filter="url(#sh)"')
-    return svg_doc(tile + concept["art"](512, 520, 0.84), defs=defs)
-
-
-def adaptive_background(concept):
-    return svg_doc(f'<rect width="1024" height="1024" fill="{concept["bg"]}"/>')
-
-
-def adaptive_foreground(concept):
-    # 108 dp canvas = 1024 px; keep art inside the 66 dp safe circle
-    # (radius ~313 px) so no launcher mask can clip it.
-    return svg_doc(concept["art"](512, 512, 0.70))
-
-
-def adaptive_monochrome(concept):
-    """Android 13+ themed icon layer: only the alpha channel matters, so
-    details must be cut out (white in a mask), not drawn in another colour."""
-    if concept["mono"] is None:
-        return None
-    art = concept["mono"](512, 512, 0.70, "#FFFFFF")
-    defs = ('<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" '
-            f'width="1024" height="1024">{art}</mask>')
-    return svg_doc('<rect width="1024" height="1024" fill="#000000" '
-                   'mask="url(#m)"/>', defs=defs)
-
-
-def square_full(concept):
-    """Full-bleed square (no mask): source for Icon Composer layers, the
-    Play Store listing icon (512 px) and previews."""
-    return svg_doc(f'<rect width="1024" height="1024" fill="{concept["bg"]}"/>'
-                   + concept["art"](512, 512, 0.95))
+def doc_icon(kind):
+    pid = f"d{kind[:2]}"
+    x, y, w, f = PAGE["x"], PAGE["y"], PAGE["w"], PAGE["fold"]
+    defs = (lin(f"{pid}pg", [(0, "#FFFFFF", None), (1, "#F1EEE8", None)])
+            + lin(f"{pid}fd", [(0, "#FFFFFF", None), (1, "#D9D3C8", None)], 0, 1, 1, 0)
+            + shadow(f"{pid}sh", 14, 16, 0.22) + shadow(f"{pid}esh", 10, 12, 0.35)
+            + f'<clipPath id="{pid}pc"><path d="{page_path()}"/></clipPath>'
+            + bg_defs(pid, kind))
+    es, ex, ey = 470, 112, 478           # emblem size and position
+    er = es * 0.225
+    od, ob = KINDS[kind]["obj"]((ex + es * 0.12, ey + es * 0.10,
+                                 ex + es * 0.88, ey + es * 0.92))
+    body = (f'<g filter="url(#{pid}sh)"><path d="{page_path()}" fill="url(#{pid}pg)"/></g>'
+            + f'<g clip-path="url(#{pid}pc)">{page_hint(kind)}</g>'
+            + f'<path d="{page_path()}" fill="none" stroke="#0B0026" '
+              f'stroke-opacity="0.10" stroke-width="3"/>'
+            + f'<path d="M{x + w - f},{y} V{y + f - 26} Q{x + w - f},{y + f} '
+              f'{x + w - f + 26},{y + f} H{x + w} Z" fill="url(#{pid}fd)" '
+              f'stroke="#0B0026" stroke-opacity="0.10" stroke-width="3"/>'
+            # the emblem: the app icon, with a white rim to lift it off the page
+            + f'<g filter="url(#{pid}esh)">'
+            + rr(ex - 8, ey - 8, es + 16, es + 16, er + 8, "#FFFFFF") + "</g>"
+            + rr(ex, ey, es, es, er, f"url(#{pid}bg)")
+            + f'<clipPath id="{pid}ec"><rect x="{ex}" y="{ey}" width="{es}" '
+              f'height="{es}" rx="{er}"/></clipPath>'
+            + f'<g clip-path="url(#{pid}ec)">{rr(ex, ey, es, es, 0, f"url(#{pid}hi)")}{ob}</g>')
+    return svg_doc(defs + od, body)
 
 
 # ------------------------------------------------------------ wordmark
 
 def wordmark(text_col, dot_l, dot_r):
-    from fontTools.ttLib import TTFont
-    from fontTools.pens.svgPathPen import SVGPathPen
-    from fontTools.pens.recordingPen import DecomposingRecordingPen
-    from fontTools.pens.boundsPen import BoundsPen
-    path = None
-    for d in FONT_DIRS:
-        p = os.path.join(d, "InterDisplay-Bold.otf")
-        if os.path.exists(p):
-            path = p
-    if path is None:
-        print("Inter Display not found; skipping wordmark", file=sys.stderr)
-        return None, 0, 0
-    f = TTFont(path)
+    f = TTFont(font_file("Bold"))
     gs = f.getGlyphSet()
     cmap = f.getBestCmap()
-    hmtx = f["hmtx"]
-    upm = f["head"].unitsPerEm
-    asc = f["hhea"].ascent
-    x = 0
-    paths = []
+    xh = f["OS/2"].sxHeight
+    asc, desc = f["hhea"].ascent, f["hhea"].descent
+    x, paths = 0, []
     for ch in "TinyBüro":
-        gname = cmap[ord(ch)]
+        name = cmap[ord(ch)]
         rec = DecomposingRecordingPen(gs)
-        gs[gname].draw(rec)
-        # split into contours so the umlaut's dots can be recoloured
+        gs[name].draw(rec)
         contours, cur = [], []
         for op, args in rec.value:
             cur.append((op, args))
             if op in ("closePath", "endPath"):
                 contours.append(cur)
                 cur = []
-        xh = f["OS/2"].sxHeight
-        glyph_d = []  # a glyph's outer and inner contours share one path,
-        # or counters (the holes in B, o) get filled in
-        for cont in contours:
+        keep, dot_boxes = [], []
+        for c in contours:
             bp = BoundsPen(gs)
-            for op, args in cont:
+            for op, args in c:
                 getattr(bp, op)(*args)
-            sp = SVGPathPen(gs)
-            for op, args in cont:
-                getattr(sp, op)(*args)
-            d = sp.getCommands()
-            is_dot = ch == "ü" and bp.bounds and bp.bounds[1] > xh
-            if is_dot:
-                bx0, by0, bx1, by1 = bp.bounds
-                ccx, ccy = (bx0 + bx1) / 2 + x, (by0 + by1) / 2
-                rr = max(bx1 - bx0, by1 - by0) / 2 * 1.04
-                col = dot_l if not any(p[0] == "dot" for p in paths) else dot_r
-                paths.append(("dot", f'<circle cx="{ccx:.1f}" cy="{ccy:.1f}" '
-                                     f'r="{rr:.1f}" fill="{col}"/>'))
+            x0, y0, x1, y1 = bp.bounds
+            if ch == "ü" and y0 > xh * 0.98:
+                dot_boxes.append((x0, y0, x1, y1))
             else:
-                glyph_d.append(d)
-        if glyph_d:
-            paths.append(("glyph", f'<path transform="translate({x},0)" '
-                                   f'd="{" ".join(glyph_d)}" fill="{text_col}"/>'))
-        x += hmtx[gname][0] - 10  # slight tightening at display size
-    width = x
-    height = asc - f["hhea"].descent
-    body = "".join(p[1] for p in paths)
+                keep.append(c)
+        # left dot longpage blue, right dot glidedeck orange (contour order
+        # in the font is not left to right)
+        for (x0, y0, x1, y1), col in zip(sorted(dot_boxes), (dot_l, dot_r)):
+            paths.append(f'<circle cx="{(x0 + x1) / 2 + x:.1f}" '
+                         f'cy="{-(y0 + y1) / 2:.1f}" '
+                         f'r="{max(x1 - x0, y1 - y0) / 2 * 1.1:.1f}" fill="{col}"/>')
+        d = contours_to_d(gs, keep, 1, x, 0)
+        paths.append(f'<path d="{d}" fill="{text_col}"/>')
+        x += f["hmtx"][name][0]
     pad = 40
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" '
-           f'viewBox="{-pad} {-asc - pad} {width + 2 * pad} {height + 2 * pad}" '
-           f'width="{(width + 2 * pad) / 4:.0f}" height="{(height + 2 * pad) / 4:.0f}">'
-           f'<g transform="scale(1,-1)">{body}</g></svg>\n')
-    return svg, width, height
+    W, H = x + 2 * pad, asc - desc + 2 * pad
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" '
+            f'viewBox="{-pad} {-asc - pad} {W} {H}" width="{W / 4:.0f}" '
+            f'height="{H / 4:.0f}">{"".join(paths)}</svg>\n')
 
 
 # ------------------------------------------------- colour-vision preview
@@ -355,198 +521,254 @@ CVD = {
 def simulate(im, m):
     a = np.asarray(im.convert("RGBA")).astype(np.float64) / 255
     rgb = a[..., :3]
-    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
-    lin = np.clip(lin @ m.T, 0, 1)
-    out = np.where(lin <= 0.0031308, 12.92 * lin, 1.055 * lin ** (1 / 2.4) - 0.055)
-    a[..., :3] = out
+    lin_ = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    lin_ = np.clip(lin_ @ m.T, 0, 1)
+    a[..., :3] = np.where(lin_ <= 0.0031308, 12.92 * lin_,
+                          1.055 * lin_ ** (1 / 2.4) - 0.055)
     return Image.fromarray((a * 255).round().astype(np.uint8), "RGBA")
 
 
 # --------------------------------------------------------------- previews
-
-def label(draw, xy, text, size=26, col=INK, weight="SemiBold"):
-    draw.text(xy, text, fill=col, font=font(size, weight))
+GREY = "#6B6580"
 
 
-def mask_circle(im):
-    m = Image.new("L", im.size, 0)
-    ImageDraw.Draw(m).ellipse([0, 0, im.size[0] - 1, im.size[1] - 1], fill=255)
-    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+def label(d, xy, text, size=26, col=INK, weight="Bold"):
+    d.text(xy, text, fill=col, font=pil_font(size, weight))
+
+
+def adaptive_preview(bg_svg, fg_svg, px, shape):
+    full = int(px * 108 / 72)
+    im = render_img(bg_svg, full)
+    im.alpha_composite(render_img(fg_svg, full))
+    off = (full - px) // 2
+    im = im.crop((off, off, off + px, off + px))
+    m = Image.new("L", (px, px), 0)
+    if shape == "circle":
+        ImageDraw.Draw(m).ellipse([0, 0, px - 1, px - 1], fill=255)
+    else:
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, px - 1, px - 1], px * 0.3, fill=255)
+    out = Image.new("RGBA", (px, px), (0, 0, 0, 0))
     out.paste(im, (0, 0), m)
     return out
 
 
-def adaptive_preview(bg_svg, fg_svg, px):
-    """Simulate a launcher: composite at 108 dp and crop the central 72 dp."""
+def themed(mono_svg, bgc="#DCE3F7", fgc="#1D3A6B", px=200):
     full = int(px * 108 / 72)
-    bg = render_img(bg_svg, full)
-    fg = render_img(fg_svg, full)
-    bg.alpha_composite(fg)
+    a = np.asarray(render_img(mono_svg, full))[..., 3]
+    disc = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    ImageDraw.Draw(disc).ellipse([0, 0, px - 1, px - 1], fill=bgc)
+    g = Image.new("RGBA", (full, full), fgc)
+    g.putalpha(Image.fromarray(a))
     off = (full - px) // 2
-    return bg.crop((off, off, off + px, off + px))
+    disc.alpha_composite(g.crop((off, off, off + px, off + px)))
+    return disc
 
 
-def build_previews(svgs, records_names):
+def build_previews(s):
     os.makedirs(PREVIEW, exist_ok=True)
+    W = 1700
 
     # 1. App icons
-    concepts = ["a", "a-dark", "a-records", "b"]
-    W, rowh = 1700, 330
-    sheet = Image.new("RGBA", (W, 120 + rowh * len(concepts)), PAPER)
+    rows = [("TinyBüro (the suite)", s["suite"]["light"])] + \
+           [(KINDS[k]["name"], s["app"][k]) for k in KINDS]
+    sheet = Image.new("RGBA", (W, 170 + 300 * len(rows)), PAPER)
     d = ImageDraw.Draw(sheet)
-    label(d, (40, 30), "TinyBüro app icon concepts", 40)
-    label(d, (40, 80), "macOS tile · Android launcher (circle, squircle) · "
-          "small sizes · Android themed (monochrome)", 22, "#6B7280", "Regular")
-    for i, k in enumerate(concepts):
-        y = 120 + i * rowh
-        label(d, (40, y + 10), svgs["app"][k]["name"], 26)
-        mac = render_img(svgs["app"][k]["macos"], 256)
-        sheet.alpha_composite(mac, (30, y + 50))
-        ad = adaptive_preview(svgs["app"][k]["bg"], svgs["app"][k]["fg"], 200)
-        sheet.alpha_composite(mask_circle(ad), (330, y + 78))
-        d.ellipse([329, y + 77, 530, y + 278], outline="#D5D0C8", width=2)
-        d.rounded_rectangle([559, y + 77, 760, y + 278], 61, outline="#D5D0C8",
-                            width=2)
-        sq = ad.copy()
-        m = Image.new("L", sq.size, 0)
-        ImageDraw.Draw(m).rounded_rectangle([0, 0, 199, 199], 60, fill=255)
-        sq2 = Image.new("RGBA", sq.size, (0, 0, 0, 0))
-        sq2.paste(sq, (0, 0), m)
-        sheet.alpha_composite(sq2, (560, y + 78))
+    label(d, (40, 30), "App icons", 44)
+    label(d, (40, 86), "macOS · Android launcher (circle, rounded square) · "
+          "small sizes · Android themed icon", 24, GREY, "Regular")
+    for i, (name, e) in enumerate(rows):
+        y = 150 + i * 300
+        label(d, (40, y), name, 28)
+        sheet.alpha_composite(render_img(e["macos"], 240), (20, y + 36))
+        for j, shape in enumerate(("circle", "squircle")):
+            sheet.alpha_composite(adaptive_preview(e["bg"], e["fg"], 190, shape),
+                                  (310 + j * 230, y + 60))
         x = 800
         for px in (96, 48, 32, 16):
-            ic = render_img(svgs["app"][k]["macos"], px)
-            sheet.alpha_composite(ic, (x, y + 178 - px // 2))
-            x += px + 30
-        if svgs["app"][k].get("mono"):
-            mono = render_img(svgs["app"][k]["mono"], 300)
-            # tint as Android 13+ themed icons do: tinted glyph on a pale disc
-            a = np.asarray(mono)[..., 3]
-            disc = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
-            ImageDraw.Draw(disc).ellipse([0, 0, 199, 199], fill="#D7E3F8")
-            g = Image.new("RGBA", mono.size, "#1D3A6B")
-            g.putalpha(Image.fromarray(a))
-            g = g.crop((50, 50, 250, 250))
-            disc.alpha_composite(g)
-            sheet.alpha_composite(disc, (1150, y + 78))
-            label(d, (1370, y + 160), "themed", 20, "#6B7280", "Regular")
+            sheet.alpha_composite(render_img(e["macos"], px), (x, y + 155 - px // 2))
+            x += px + 36
+        sheet.alpha_composite(themed(e["mono"], px=190), (1390, y + 60))
+    label(d, (1440, 118), "themed", 22, GREY, "Regular")
     sheet.convert("RGB").save(os.path.join(PREVIEW, "app-icons.png"))
 
-    # 2. Document icons on light and dark
-    docs = [("Longpage", svgs["doc"]["longpage"]),
-            ("Glidedeck", svgs["doc"]["glidedeck"])] + \
-           [(f"Records ({n})", svgs["doc"][f"records-{n}"]) for n in records_names]
-    W = 1700
-    sheet = Image.new("RGBA", (W, 160 + 300 * len(docs)), PAPER)
+    # 2. Document icons
+    sheet = Image.new("RGBA", (W, 180 + 330 * 3), "#FFFFFF")
     d = ImageDraw.Draw(sheet)
-    label(d, (40, 30), "Document icons", 40)
-    label(d, (40, 80), "256 · 64 · 32 · 16 px, on light and dark backgrounds",
-          22, "#6B7280", "Regular")
-    dark = Image.new("RGBA", (W // 2, 300 * len(docs)), INK)
-    sheet.alpha_composite(dark, (W // 2, 140))
-    for i, (name, path) in enumerate(docs):
-        y = 140 + i * 300
-        for half, col in ((0, INK), (W // 2, PAPER)):
-            label(d, (half + 40, y + 20), name, 26, col)
-            big = render_img(path, 230)
-            sheet.alpha_composite(big, (half + 30, y + 60))
+    label(d, (40, 30), "Document icons", 44)
+    label(d, (40, 86), "A page with the app's icon in the corner · 256 · 128 · 64 · 32 · 16 px, "
+          "on light and dark window backgrounds", 24, GREY, "Regular")
+    sheet.alpha_composite(Image.new("RGBA", (W // 2, 330 * 3 + 40), "#1E1E22"),
+                          (W // 2, 140))
+    for i, k in enumerate(KINDS):
+        y = 160 + i * 330
+        for half, col in ((0, INK), (W // 2, "#F2F0F7")):
+            label(d, (half + 40, y), f".{k[:-1]}", 28, col)
+            sheet.alpha_composite(render_img(s["doc"][k], 256), (half + 20, y + 40))
             x = half + 300
-            for px in (64, 32, 16):
-                ic = render_img(path, px)
-                sheet.alpha_composite(ic, (x, y + 175 - px // 2))
-                x += px + 40
+            for px in (128, 64, 32, 16):
+                sheet.alpha_composite(render_img(s["doc"][k], px), (x, y + 170 - px // 2))
+                x += px + 34
     sheet.convert("RGB").save(os.path.join(PREVIEW, "document-icons.png"))
 
-    # 3. Colour vision: the trio with each records candidate
+    # 3. Colour vision
     modes = ["Typical colour vision"] + list(CVD)
-    W = 300 + 360 * len(modes)
-    sheet = Image.new("RGBA", (W, 170 + 200 * len(records_names)), PAPER)
+    sheet = Image.new("RGBA", (60 + 400 * len(modes), 480), PAPER)
     d = ImageDraw.Draw(sheet)
-    label(d, (40, 30), "Telling the three apart with colour-vision deficiency", 36)
-    label(d, (40, 80), "Simulated with Machado et al. (2009), severity 1.0. "
-          "Shapes differ too, so colour is never the only cue.",
-          22, "#6B7280", "Regular")
-    for j, m in enumerate(modes):
-        label(d, (300 + j * 360, 130), m, 22)
-    for i, n in enumerate(records_names):
-        y = 170 + i * 200
-        label(d, (40, y + 70), f"Records: {n}", 24)
-        trio = Image.new("RGBA", (330, 120), (0, 0, 0, 0))
-        for k, p in enumerate([svgs["doc"]["longpage"], svgs["doc"]["glidedeck"],
-                               svgs["doc"][f"records-{n}"]]):
-            trio.alpha_composite(render_img(p, 110), (k * 110, 5))
+    label(d, (40, 26), "Telling the three apart with colour-vision deficiency", 38)
+    label(d, (40, 76), "Simulated with Machado et al. (2009), severity 1.0. The "
+          "objects differ too, so colour is never the only cue.", 22, GREY, "Regular")
+    for row, key in enumerate(("app", "doc")):
+        trio = Image.new("RGBA", (372, 130), (0, 0, 0, 0))
+        for kk, k in enumerate(KINDS):
+            src = s[key][k]["macos"] if key == "app" else s[key][k]
+            trio.alpha_composite(render_img(src, 124), (kk * 124, 3))
         for j, m in enumerate(modes):
-            im = trio if j == 0 else simulate(trio, CVD[m])
-            sheet.alpha_composite(im, (290 + j * 360, y + 20))
+            if row == 0:
+                label(d, (40 + j * 400, 130), m, 24)
+            sheet.alpha_composite(trio if j == 0 else simulate(trio, CVD[m]),
+                                  (30 + j * 400, 170 + row * 150))
     sheet.convert("RGB").save(os.path.join(PREVIEW, "colour-vision.png"))
 
-
-def build_banner(svgs):
-    """A 1280 x 640 banner (GitHub's social preview size) for the suite."""
-    W, H = 1280, 640
-    im = Image.new("RGBA", (W, H), PAPER)
+    # 4. Banner (GitHub social preview size)
+    im = Image.new("RGBA", (1280, 640), PAPER)
+    g = Image.new("RGBA", (1280, 640))
+    gd = ImageDraw.Draw(g)
+    for yy in range(640):
+        t = yy / 639
+        c = tuple(int(a_ * (1 - t) + b_ * t) for a_, b_ in
+                  ((0xFF, 0xF3), (0xFD, 0xEE), (0xF8, 0xF9)))
+        gd.line([(0, yy), (1280, yy)], fill=c + (255,))
+    im.alpha_composite(g)
     d = ImageDraw.Draw(im)
-    im.alpha_composite(render_img(svgs["app"]["a"]["macos"], 300), (90, 150))
+    im.alpha_composite(render_img(s["suite"]["light"]["macos"], 330), (70, 140))
     wm = Image.open(os.path.join(PNG, "wordmark-1600.png")).convert("RGBA")
-    wm = wm.resize((760, int(wm.height * 760 / wm.width)), Image.LANCZOS)
+    wm = wm.resize((700, int(wm.height * 700 / wm.width)), Image.LANCZOS)
     im.alpha_composite(wm, (430, 120))
-    label(d, (448, 382), "An office suite reimagined for the phone.", 34,
-          "#4B5563", "Medium")
-    x = 448
-    rec = PAL["records-recommended"]
-    for key, name in (("longpage", "longpage"), ("glidedeck", "glidedeck"),
-                      (f"records-{rec}", "records")):
-        im.alpha_composite(render_img(svgs["doc"][key], 96), (x, 460))
-        label(d, (x + 104, 492), name, 28, INK, "SemiBold")
-        x += 260
+    label(d, (452, 360), "An office suite reimagined for the phone.", 36,
+          "#4A4560", "Regular")
+    x = 440
+    for k in KINDS:
+        im.alpha_composite(render_img(s["app"][k]["macos"], 120), (x, 430))
+        label(d, (x + 118, 474), KINDS[k]["name"], 30, INK)
+        x += 280
     im.convert("RGB").save(os.path.join(PREVIEW, "banner.png"))
+
+
+ANDROID_RES = os.path.abspath(os.path.join(ROOT, "..", "android", "app", "src", "main", "res"))
+DENSITIES = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
+
+
+def export_android(s):
+    """Writes the launcher icon and the in-app type icons into the Android
+    app's resources. The adaptive icon's background and the themed (monochrome)
+    layer are vector drawables; the foreground is a bitmap per density, because
+    vector drawables can't draw the ü's soft shadow and glossy eyes."""
+    if not os.path.isdir(os.path.dirname(ANDROID_RES)):
+        return
+    def put(rel, text):
+        path = os.path.join(ANDROID_RES, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+    put("mipmap-anydpi-v26/ic_launcher.xml",
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- Generated by branding/tools/build_branding.py: edit that, not this. -->\n'
+        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <background android:drawable="@drawable/ic_launcher_background" />\n'
+        '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
+        '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n'
+        '</adaptive-icon>\n')
+    put("drawable/ic_launcher_background.xml",
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- Generated by branding/tools/build_branding.py: edit that, not this. -->\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    xmlns:aapt="http://schemas.android.com/aapt"\n'
+        '    android:width="108dp" android:height="108dp"\n'
+        '    android:viewportWidth="108" android:viewportHeight="108">\n'
+        '    <path android:pathData="M0,0 H108 V108 H0 Z">\n'
+        '        <aapt:attr name="android:fillColor">\n'
+        '            <gradient android:type="linear" android:startX="0" android:startY="0"\n'
+        '                android:endX="0" android:endY="108">\n'
+        '                <item android:offset="0" android:color="#FFFFFFFF" />\n'
+        '                <item android:offset="1" android:color="#FFEEE8DE" />\n'
+        '            </gradient>\n'
+        '        </aapt:attr>\n'
+        '    </path>\n'
+        '</vector>\n')
+    # The themed layer: the ü's outline and its two dots, as one path.
+    _, flat = smiley_u(512, 516, 470, "mono", flat_colour="#000000")
+    import re
+    d = re.search(r'<path d="([^"]+)"', flat).group(1)
+    for cx, cy, r in re.findall(r'<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"', flat):
+        cx, cy, r = float(cx), float(cy), float(r)
+        d += (f" M{cx - r:.1f},{cy:.1f} A{r:.1f},{r:.1f} 0 1,0 {cx + r:.1f},{cy:.1f}"
+              f" A{r:.1f},{r:.1f} 0 1,0 {cx - r:.1f},{cy:.1f} Z")
+    put("drawable/ic_launcher_monochrome.xml",
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<!-- Generated by branding/tools/build_branding.py: edit that, not this. -->\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="108dp" android:height="108dp"\n'
+        '    android:viewportWidth="1024" android:viewportHeight="1024">\n'
+        f'    <path android:fillColor="#FFFFFFFF" android:pathData="{d}" />\n'
+        '</vector>\n')
+    for dens, k in DENSITIES.items():
+        out = os.path.join(ANDROID_RES, f"mipmap-{dens}", "ic_launcher_foreground.png")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        render(s["suite"]["light"]["fg"], int(108 * k), out)
+    # In-app icons: document icons for file lists, app icons for the types.
+    nodpi = os.path.join(ANDROID_RES, "drawable-nodpi")
+    os.makedirs(nodpi, exist_ok=True)
+    for k in KINDS:
+        render(s["doc"][k], 192, os.path.join(nodpi, f"doc_{k[:-1]}.png"))
+        render(s["app"][k]["macos"], 192, os.path.join(nodpi, f"app_{k[:-1]}.png"))
+    render(s["suite"]["light"]["macos"], 192, os.path.join(nodpi, "app_tinybuero.png"))
 
 
 def main():
     for p in (SVG, PNG, PREVIEW):
         os.makedirs(p, exist_ok=True)
-    svgs = {"doc": {}, "app": {}}
+        for old in os.listdir(p):
+            os.unlink(os.path.join(p, old))
+    s = {"suite": {}, "app": {}, "doc": {}}
+    for key, dark in (("light", False), ("dark", True)):
+        s["suite"][key] = {
+            "macos": write(f"app-tinybuero-{key}-macos.svg", macos_icon(dark)),
+            "square": write(f"app-tinybuero-{key}-square.svg", square_icon(dark)),
+            "bg": write(f"app-tinybuero-{key}-adaptive-background.svg",
+                        adaptive_background(dark)),
+            "fg": write(f"app-tinybuero-{key}-adaptive-foreground.svg",
+                        adaptive_foreground(dark)),
+        }
+    mono = write("app-tinybuero-adaptive-monochrome.svg", adaptive_monochrome())
+    for key in ("light", "dark"):
+        s["suite"][key]["mono"] = mono
+    for k in KINDS:
+        s["app"][k] = {
+            "macos": write(f"app-{k}-macos.svg", type_macos(k)),
+            "square": write(f"app-{k}-square.svg", type_square(k)),
+            "bg": write(f"app-{k}-adaptive-background.svg", type_adaptive_background(k)),
+            "fg": write(f"app-{k}-adaptive-foreground.svg", type_adaptive_foreground(k)),
+            "mono": write(f"app-{k}-adaptive-monochrome.svg", type_adaptive_monochrome(k)),
+        }
+        s["doc"][k] = write(f"doc-{k[:-1]}.svg", doc_icon(k))
+    write("wordmark.svg", wordmark(INK, LP["base"], GD["base"]))
+    write("wordmark-on-dark.svg", wordmark("#FFFFFF", LP["on-dark"], GD["on-dark"]))
 
-    svgs["doc"]["longpage"] = write("doc-longpage.svg", longpage_icon(LONG))
-    svgs["doc"]["glidedeck"] = write("doc-glidedeck.svg", glidedeck_icon(GLIDE))
-    for n, c in RECORDS.items():
-        svgs["doc"][f"records-{n}"] = write(f"doc-records-{n}.svg",
-                                            records_icon(c))
-
-    rec_default = RECORDS[PAL["records-recommended"]]["base"]
-    for k, c in app_concepts(rec_default).items():
-        e = {"name": c["name"]}
-        e["macos"] = write(f"app-{k}-macos.svg", macos_icon(c))
-        e["bg"] = write(f"app-{k}-adaptive-background.svg", adaptive_background(c))
-        e["fg"] = write(f"app-{k}-adaptive-foreground.svg", adaptive_foreground(c))
-        e["square"] = write(f"app-{k}-square.svg", square_full(c))
-        mono = adaptive_monochrome(c)
-        if mono:
-            e["mono"] = write(f"app-{k}-adaptive-monochrome.svg", mono)
-        svgs["app"][k] = e
-
-    for name, args in (("wordmark", (INK, LONG["base"], GLIDE["base"])),
-                       ("wordmark-on-dark", (PAPER, LONG["on-dark"],
-                                             GLIDE["on-dark"]))):
-        svg, _, _ = wordmark(*args)
-        if svg:
-            write(f"{name}.svg", svg)
-
-    # PNG renders at 1024 px (512 for the Play Store listing comes from the
-    # square variant) for everything that is a finished icon.
-    for k, e in svgs["app"].items():
-        render(e["macos"], 1024, os.path.join(PNG, f"app-{k}-macos-1024.png"))
-        render(e["square"], 512, os.path.join(PNG, f"app-{k}-store-512.png"))
-    for k, p in svgs["doc"].items():
-        render(p, 1024, os.path.join(PNG, f"doc-{k}-1024.png"))
+    for key in ("light", "dark"):
+        render(s["suite"][key]["macos"], 1024,
+               os.path.join(PNG, f"app-tinybuero-{key}-macos-1024.png"))
+        render(s["suite"][key]["square"], 512,
+               os.path.join(PNG, f"app-tinybuero-{key}-store-512.png"))
+    for k in KINDS:
+        render(s["app"][k]["macos"], 1024, os.path.join(PNG, f"app-{k}-macos-1024.png"))
+        render(s["app"][k]["square"], 512, os.path.join(PNG, f"app-{k}-store-512.png"))
+        render(s["doc"][k], 1024, os.path.join(PNG, f"doc-{k[:-1]}-1024.png"))
     for name in ("wordmark", "wordmark-on-dark"):
-        p = os.path.join(SVG, f"{name}.svg")
-        if os.path.exists(p):
-            subprocess.run(["rsvg-convert", "-w", "1600", "-o",
-                            os.path.join(PNG, f"{name}-1600.png"), p], check=True)
-
-    build_previews(svgs, list(RECORDS))
-    build_banner(svgs)
+        subprocess.run(["rsvg-convert", "-w", "1600", "-o",
+                        os.path.join(PNG, f"{name}-1600.png"),
+                        os.path.join(SVG, f"{name}.svg")], check=True)
+    build_previews(s)
+    export_android(s)
     print("done")
 
 

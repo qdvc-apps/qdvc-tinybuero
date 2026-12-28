@@ -9,7 +9,7 @@ An office suite reimagined for the phone. Part of the
 | --- | --- | --- |
 | word-processor documents | **longpages**: one page that grows downwards, like a well-made web page | `.longpage` |
 | slide decks | **glidedecks**: full-screen vertical cards you glide through | `.glidedeck` |
-| a spreadsheet used as a list of records | a **record viewer** (working name *flipfile*): a tappable list of records, each opening to show all its fields, like a card file, with the table underneath one tap away | `.flipfile` |
+| a spreadsheet used as a list of records | **flipfiles**: a tappable list of records, each opening to show all its fields, like a card file, with the table underneath one tap away | `.flipfile` |
 
 Every document opens **read-only**. Editing is something you switch on
 deliberately, so a stray tap can't change a document you only meant to
@@ -25,7 +25,18 @@ written `tinybuero`.
 
 ## Status
 
-Design phase. Nothing is built yet; see the [roadmap](docs/ROADMAP.md).
+The formats and branding are done. The [Android app](android/) is a first
+version: it opens all three types (and plain `.md` and `.csv` files), shows
+them read-only, presents glidedecks, and has a lightweight editor for each
+type. The macOS app comes next; see the [roadmap](docs/ROADMAP.md).
+
+To build the Android app and put it on your phone over wireless debugging:
+
+```sh
+scripts/build-app.sh --install --java-home ~/android-studio/jbr
+```
+
+See [`android/README.md`](android/README.md) for the details.
 
 ## Repository layout
 
@@ -34,17 +45,21 @@ Design phase. Nothing is built yet; see the [roadmap](docs/ROADMAP.md).
 | [`docs/CONCEPT.md`](docs/CONCEPT.md) | The product concept and the reasoning behind the formats |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Decisions, settled and open |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | What's planned, in order |
-| [`docs/formats/`](docs/formats/) | Format specifications: [common base](docs/formats/COMMON.md), [longpage](docs/formats/LONGPAGE.md), [glidedeck](docs/formats/GLIDEDECK.md) |
+| [`docs/formats/`](docs/formats/) | Format specifications: [common base](docs/formats/COMMON.md), [longpage](docs/formats/LONGPAGE.md), [glidedeck](docs/formats/GLIDEDECK.md), [flipfile](docs/formats/FLIPFILE.md) |
+| [`android/`](android/) | The Android app (Kotlin, Jetpack Compose) |
+| [`scripts/`](scripts/) | `build-app.sh`, which builds and installs the Android app |
 | [`examples/`](examples/) | Example documents, including an image sidecar |
 | [`branding/`](branding/) | Icons, wordmark, palette and the script that draws them |
 | [`tools/`](tools/) | Small reference tools (image sidecar builder) |
 | [`cursed-knowledge-reports/`](cursed-knowledge-reports/) | Reports of platform gotchas met while building this, for the [QDVC Cursed Knowledge](https://github.com/qdvc-apps/qdvc-cursed-knowledge) collection |
 | [`ai-assistance-logs/`](ai-assistance-logs/) | Chat logs of the AI-assisted build, per the [Vibecoding Recordkeeping Specification](https://github.com/blairwang-online/vibecoding-recordkeeping-specification) |
 
-Planned: `conformance/` (shared format test corpus), `android/`, `macos/`.
+Planned: `conformance/` (shared format test corpus), `macos/`.
 
 ## Fonts
 
-The wordmark and preview sheets use [Inter Display](https://rsms.me/inter/)
-(SIL Open Font License), converted to outlines, so no font is needed to
-display them.
+The brand typeface is [League Spartan](https://github.com/theleagueof/league-spartan)
+(SIL Open Font License 1.1), chosen because its lowercase u has no tail, so
+the "ü" in the logo reads as a smiling face. A Latin subset is bundled in
+[`branding/fonts/`](branding/fonts/) with its licence. The wordmark is
+converted to outlines, so no font is needed to display it.

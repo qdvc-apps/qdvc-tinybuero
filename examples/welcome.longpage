@@ -40,13 +40,13 @@ Headings, paragraphs and lists, for a start:
 | --- | --- | --- |
 | Longpage | `.longpage` | Blue |
 | Glidedeck | `.glidedeck` | Orange |
-| Flipfile (working name) | `.flipfile` | Teal |
+| Flipfile | `.flipfile` | Navy-violet |
 
 On a narrow screen, a wide table scrolls sideways inside its own frame while the first column stays put.
 
 ## Pictures
 
-![The TinyBüro banner](image:3d6f2b1e-8c4a-4f7e-9b2d-6a1c5e8f0d47.jpg "Pictures live in one ZIP file beside the document: welcome.longpage-images.")
+![The TinyBüro banner](image:e2a47841-1f74-4810-a63f-5a50b77674b6.jpg "Pictures live in one ZIP file beside the document: welcome.longpage-images.")
 
 ## Code
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  No uses-permission entries: documents are reached through the Storage Access
+  Framework (folders and files the user picks, and files other apps hand over
+  with "Open with"), and haptics go through View.performHapticFeedback, which
+  needs no VIBRATE permission.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.TinyBuero">
+
+        <!--
+          singleTask: a file opened from another app arrives in onNewIntent and
+          joins the documents already open, rather than starting a second copy.
+          adjustNothing: edge-to-edge already opts the window out of the legacy
+          resize, so WindowInsets.ime is the single source of truth for the
+          keyboard (spec B0/B2; Cursed Knowledge "The keyboard leaves a huge gap").
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing"
+            android:theme="@style/Theme.TinyBuero">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+              "Open with". File managers rarely know a MIME type for
+              .longpage, .glidedeck or .flipfile and usually send
+              application/octet-stream or text/plain, with a content:// address
+              that has no file name in it, so matching on the extension in the
+              path doesn't work. The app accepts these types and checks the
+              file's display name itself (DocKind.fromName), explaining when a
+              file isn't one it opens.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

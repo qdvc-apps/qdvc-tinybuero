@@ -1,40 +1,30 @@
 {
-  "neutral": {
-    "ink": "#1C2230",
-    "paper": "#FAF8F4",
-    "sky": "#DCEAF7"
+  "brand": {
+    "ink": "#180052",
+    "paper": "#FFFDF8",
+    "paper-shade": "#EFE9DF",
+    "text-line": "#CDD2DD"
   },
   "longpage": {
-    "base": "#2563EB",
-    "mid": "#5B8DF2",
-    "light": "#A9C3F8",
-    "on-dark": "#5B93FF"
+    "base": "#0B9BE0",
+    "light": "#4DB8F0",
+    "lighter": "#D6EFFC",
+    "dark": "#0877B3",
+    "on-dark": "#4CC2FF"
   },
   "glidedeck": {
-    "base": "#E4572E",
-    "mid": "#EE8A6C",
-    "light": "#F7C2B1",
-    "on-dark": "#FF7A52"
+    "base": "#DC143C",
+    "light": "#EE5A75",
+    "lighter": "#FCDDE3",
+    "dark": "#A80E2D",
+    "on-dark": "#FF5C7A",
+    "sun": "#FFC94D"
   },
-  "records-candidates": {
-    "teal": {
-      "base": "#0D9488",
-      "mid": "#4DB3AA",
-      "light": "#A3DCD6",
-      "on-dark": "#2DC2B3"
-    },
-    "purple": {
-      "base": "#7C3AED",
-      "mid": "#9F6EF2",
-      "light": "#CDB4F9",
-      "on-dark": "#A57BFF"
-    },
-    "green": {
-      "base": "#16A34A",
-      "mid": "#55BF7B",
-      "light": "#A6DDB9",
-      "on-dark": "#34C46A"
-    }
-  },
-  "records-recommended": "teal"
+  "flipfile": {
+    "base": "#180052",
+    "light": "#4A2BA6",
+    "lighter": "#E7E2F7",
+    "dark": "#0B0026",
+    "on-dark": "#9C86F0"
+  }
 }

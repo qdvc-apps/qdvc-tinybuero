@@ -2,12 +2,12 @@
 
 Status: **draft 0** (not yet frozen; breaking changes are still allowed).
 
-Longpages and glidedecks are written in *TinyBüro Markdown*, and the
-records files of the record viewer (working name *flipfile*, see
+Longpages and glidedecks are written in *TinyBüro Markdown*. Flipfiles
+(the record viewer's files, see
 [CONCEPT.md §4](../CONCEPT.md#4-structured-data-the-record-viewer)) use its
-front matter, directives and image handling. This document defines what
+front matter, directives and image handling around a CSV table. This document defines what
 they have in common. Each type's own document ([LONGPAGE.md](LONGPAGE.md),
-[GLIDEDECK.md](GLIDEDECK.md)) adds its front-matter keys, its directives and
+[GLIDEDECK.md](GLIDEDECK.md), [FLIPFILE.md](FLIPFILE.md)) adds its front-matter keys, its directives and
 its rendering rules.
 
 The key words "must", "should" and "may" are used in the sense of RFC 2119.
@@ -57,7 +57,7 @@ Images live in a sidecar ZIP file next to the document (§9).
 - Keys are lowercase `kebab-case`.
 - The required key `tinybuero` names the document type and the format's
   major version, as a quoted string: `"longpage/1"` or `"glidedeck/1"`
-  (and, once named, the records type). A reader that meets a major version it doesn't know must
+  (and `"flipfile/1"`). A reader that meets a major version it doesn't know must
   open the file read-only and say so.
 - Unknown keys must be preserved, with their values and order, when the
   file is saved.
@@ -75,6 +75,7 @@ Keys every type understands:
 | `title` | string | Optional. The document's title for lists, window titles and exports. If absent, the first level-1 heading is used, then the file name. |
 | `lang` | string | Optional. BCP 47 language tag (`"en-AU"`, `"de-DE"`) for hyphenation, spell-checking and number display. Defaults to the device's language. |
 | `theme` | string | Optional. Name of a built-in theme. Defaults to `"default"`. Unknown names fall back to the default theme. |
+| `font` | string | Optional. The document's typeface family: `"sans"` (default), `"serif"` or `"mono"`. Only the family is chosen; each platform renders it with its own system font of that family (on Android, Roboto, Noto Serif and the system monospace font). Unknown values fall back to `"sans"`. |
 
 ## 4. Body
 
@@ -262,7 +263,7 @@ option may be added later.
 
 ## 7. File types and identifiers
 
-| | Longpage | Glidedeck | Records (working name flipfile) |
+| | Longpage | Glidedeck | Flipfile |
 | --- | --- | --- | --- |
 | Extension | `.longpage` | `.glidedeck` | `.flipfile` |
 | Image sidecar (§9) | `.longpage-images` | `.glidedeck-images` | `.flipfile-images` |

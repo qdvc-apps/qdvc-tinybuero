@@ -13,9 +13,9 @@ mostly be used on: a narrow, tall, touch-driven screen.
 
 | Classic | TinyBüro | Extension | Colour | Shape on a phone |
 | --- | --- | --- | --- | --- |
-| Word processor document | **longpage** | `.longpage` | blue | One page that grows downwards, like a well-styled web page |
-| Slide deck | **glidedeck** | `.glidedeck` | orange-red | Full-screen vertical cards you glide through |
-| (none: structured data) | record viewer, working name **flipfile** | `.flipfile` | teal (proposed) | A tappable list of records, each opening to show all its fields, like a card file; the table underneath is one tap away |
+| Word processor document | **longpage** | `.longpage` | sky blue | One page that grows downwards, like a well-styled web page |
+| Slide deck | **glidedeck** | `.glidedeck` | crimson | Full-screen vertical cards you glide through |
+| (none: structured data) | **flipfile** | `.flipfile` | deep navy-violet | A tappable list of records, each opening to show all its fields, like a card file; the table underneath is one tap away |
 
 There is deliberately **no spreadsheet equivalent** (decided after the first
 round of discussion). Structured data gets its own phone-native type instead
@@ -221,6 +221,12 @@ points that shaped them:
   but fights with scrolling inside a card that has overflowing content.
   Recommendation: horizontal, with a deck-level option for vertical. Cards
   never scroll internally when presenting; overflow is flagged in the editor.
+- **Fonts (open, D24).** A card has a fixed design area, so whether its
+  text fits depends on the font. If each platform uses its own system font
+  (Roboto on Android, San Francisco on the Mac), a card that fits on the Mac
+  can overflow on a phone, and longpages look different on each. Bundling a
+  small set of open-licence fonts with both apps makes documents look and
+  fit the same everywhere, at the cost of app size and a less native look.
 - **Card numbers.** Deck-level switch (`card-numbers: true`), format `3` or
   `3 / 12`, bottom right, hidden on title cards by default, with a per-card
   override (`number=false`).
@@ -358,53 +364,69 @@ Grace Hopper,Masters,+61 400 000 002,grace@example.org,2025-11-19,,
   diff well field by field but stop looking like a table. CSV keeps "the
   table underneath" literally true, and every tool on earth can read it.
 
+Two format questions have no sensible default and are open (D25, D26):
+
+- **Line breaks inside a value** (a multi-line note). Real CSV line breaks
+  (quoted, per RFC 4180) keep the table plain CSV that any tool reads, but
+  one record can then span several lines, so a diff no longer shows one
+  record per line. Escaping them as `\n` keeps one record per line, at the
+  cost of other tools showing a literal `\n`.
+- **Record identity.** Without an ID, a record is known only by its
+  position and contents, so links to a record and Git merges of two edits
+  to the same record are fragile. A stable ID column (a short random ID,
+  hidden in the app) fixes both, at the cost of a column of noise in the
+  file and in other tools.
+
+The app keeps **view state on the device**, never in the file: changing
+the sort order, switching between list and table, or the last card viewed
+in a glidedeck never writes to the document (opening never writes, §1).
+The `sort` and `group` keys in a flipfile are the author's defaults, changed
+only in edit mode (D30).
+
 **Plain CSV files** open too: any `.csv` opens in the record viewer
 read-only, with the first row as field names, every field as text and the
 first column as the title. "Save as records file" adds the `fields` block
 (and guesses types, for the user to confirm). That gives TinyBüro a useful
 job on day one with data people already have.
 
-### 4.4 Naming
+### 4.4 Name: flipfile (decided)
 
 The suite's pattern is "how you move through it" plus a classic container:
-long + page (you scroll), glide + deck (you swipe). For records the classic
-container is the card file (a Rolodex is a rotary card file), and the
-movement is flipping through cards.
+long + page (you scroll), glide + deck (you swipe), flip + file (you flip
+through a card file, the way you would a Rolodex). The extension is
+`.flipfile`, singular like the others: one flipfile is one card file.
 
-| Name | Reading | For | Against |
-| --- | --- | --- | --- |
-| **flipfile** | Flip through a card file | Same pattern as the others; evokes the Rolodex; "flip" also covers flipping between list and table, and swiping from record to record in the detail view | "file" is overloaded on computers (every document is a file) |
-| tapfile | Tap a record, see the card | Describes the master-detail gesture exactly | Flat; "tap file" sounds like an action, not a thing |
-| cardfile | The classic name of the object | Instantly understood by anyone who has used one | A plain existing word (and the name of a Windows 3.x accessory), not a reimagining |
-| leafbook | Leaf through a book of records | Pleasant, bookish | "book" suggests pages and reading, not records |
-| tapbase | Tap + database | Signals "data" clearly | Promises database features (relations, queries) that are deliberately absent |
+The alternatives considered were tapfile, cardfile, leafbook and tapbase.
 
-Recommendation: **flipfile** (`.flipfile`), singular like the others: one
-flipfile is one card file. A quick search found no product called
-Flipfile, only similar-sounding ones (FlipDrive, FlipFolder, assorted
-flipbook makers). It is used as the working name in these documents until
-you decide.
+### 4.5 Colour: deep navy-violet `#180052` (decided)
 
-### 4.5 Colour
+The flipfile colour is the same deep navy-violet as the bowl of the suite's
+"ü" mark, which makes it the suite's brand ink as well. It replaces both
+the near-black ink of the first round and the teal proposed for records.
 
-The suite has blue and orange-red. The candidates for the third colour
-were green (spreadsheets), purple (Access and LibreOffice Base) or something
-else. Since about 1 in 12 men has red-green colour-vision deficiency, I
-measured how distinct each candidate stays from the other two, using colour
-difference (CIEDE2000) under simulated protanopia and deuteranopia (Machado
-et al., 2009):
+It also holds up well for colour-blind users, because it differs from the
+other two colours in lightness and not only in hue.
 
-| Candidate | Worst-case difference, red-green colour blindness | What goes wrong |
-| --- | --- | --- |
-| Purple `#7C3AED` | 0.5 (indistinguishable) | Becomes the same blue as longpages |
-| Green `#16A34A` | 8.1 | Becomes the same olive as glidedecks |
-| **Teal `#0D9488`** | **22.3** | Stays distinct (turns grey-blue, the others turn blue and olive) |
+The longpage and glidedeck colours were later moved away from Microsoft
+Office's blue and orange, to **sky blue `#0B9BE0`** and **crimson
+`#DC143C`**. That made the trio more distinct still. Smallest colour
+difference (CIEDE2000) between any two of the three, under simulated
+colour-vision deficiency (Machado et al., 2009):
 
-Recommendation: **teal**. Besides being the most distinguishable, it fits
-the brief of "neither one nor the other": it sits between "spreadsheet" green and
-"database" blue-purple without being either. The icons also differ in
-silhouette (tall page, stacked portrait cards, landscape card file), so
-colour is never the only cue; see `branding/preview/colour-vision.png`.
+| Trio | Typical vision | Protanopia | Deuteranopia | Tritanopia |
+| --- | --- | --- | --- | --- |
+| **Sky blue, crimson, navy-violet** (current) | 45 | 42 | 41 | 50 |
+| Blue `#2563EB`, orange-red `#E4572E`, navy-violet (round 3) | 33 | 34 | 30 | 35 |
+| Blue, orange-red, teal `#0D9488` (round 1) | 38 | 22 | 24 | 14 |
+| Blue, orange-red, purple `#7C3AED` (rejected) | 15 | 5 | 0.5 | 19 |
+
+(Sky blue is kept slightly deeper than the classic `#87CEEB` so white details
+on it keep the 3:1 contrast that graphics need; it measures 3.1:1.)
+
+The trade-off is dark mode: a very dark icon could vanish on a dark
+background. The flipfile icon avoids that by being mostly white cards with
+navy-violet hardware, and in the app the colour gets a lighter "on dark"
+variant (`#9C86F0`) for text and accents on dark surfaces.
 
 ### 4.6 What stays out
 

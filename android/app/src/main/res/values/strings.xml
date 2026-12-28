@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every word the app shows, so it can be translated (D28). To add a language,
+  copy this file to values-<lang>/strings.xml (for example values-de),
+  translate the text but not the names, and list the language in
+  res/xml/locales_config.xml so Android offers it in the per-app language
+  setting. Apostrophes are written as ’ so nothing needs escaping.
+-->
+<resources>
+    <string name="app_name">TinyBüro</string>
+
+    <!-- Bottom bar (spec A1) -->
+    <string name="tab_home">Home</string>
+    <string name="tab_document">Document</string>
+    <string name="tab_outline">Outline</string>
+    <string name="tab_open">Open</string>
+
+    <!-- Document types -->
+    <string name="kind_longpage">Longpage</string>
+    <string name="kind_glidedeck">Glidedeck</string>
+    <string name="kind_flipfile">Flipfile</string>
+
+    <!-- Common actions -->
+    <string name="action_back">Back</string>
+    <string name="action_more">More options</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_done">Done</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_save">Save</string>
+    <string name="action_dont_save">Don’t save</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_discard_changes">Discard changes</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_create">Create</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_not_now">Not now</string>
+    <string name="action_discard_draft">Throw them away</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_new">New</string>
+    <string name="action_open_file">Open a file</string>
+    <string name="action_add_folder">Add a folder</string>
+    <string name="action_remove_folder">Remove from TinyBüro</string>
+    <string name="action_choose_folder">Choose folder</string>
+    <string name="action_save_copy">Save a copy…</string>
+    <string name="action_close_document">Close</string>
+    <string name="action_present">Present</string>
+    <string name="action_show_table">Show as table</string>
+    <string name="action_show_list">Show as list</string>
+
+    <!-- Status -->
+    <string name="status_editing">Editing</string>
+    <string name="status_unsaved">Unsaved</string>
+    <string name="status_read_only">Read-only</string>
+
+    <!-- Home -->
+    <string name="welcome_title">Welcome to TinyBüro</string>
+    <string name="welcome_body">Add a folder to see the longpages, glidedecks and flipfiles in it. Your files stay where they are; TinyBüro reads and saves them in place.</string>
+    <string name="home_folders">Folders</string>
+    <string name="folder_empty_title">Nothing here yet</string>
+    <string name="folder_empty_body">This folder has no documents TinyBüro opens. Tap New to start one.</string>
+    <string name="new_document_title">New %1$s</string>
+    <string name="new_document_label">Title</string>
+    <string name="remove_folder_title">Remove this folder?</string>
+    <string name="remove_folder_body">TinyBüro stops showing “%1$s”. The folder and its files stay on your phone.</string>
+
+    <!-- Open documents -->
+    <string name="open_title">Open documents</string>
+    <string name="open_empty_title">No open documents</string>
+    <string name="open_empty_body">Documents you open from Home show up here, so you can switch between them.</string>
+    <string name="no_document_title">No document open</string>
+    <string name="no_document_body">Open one from Home, or from another app with “Open with”.</string>
+
+    <!-- Outline -->
+    <string name="outline_empty_title">No outline</string>
+    <string name="outline_empty_longpage">Headings in this longpage show up here.</string>
+    <string name="outline_empty_deck">Cards in this deck show up here.</string>
+    <string name="outline_empty_flipfile">Groups of records show up here.</string>
+
+    <!-- Document screen -->
+    <string name="menu_font">Font</string>
+    <string name="font_sans">Sans serif</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_mono">Monospace</string>
+    <string name="images_need_folder">This document’s images are in a file next to it. Choose the folder it’s in to show them.</string>
+    <string name="images_missing">The images file “%1$s” wasn’t found next to this document.</string>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard_body">Your changes to “%1$s” since you tapped Edit will be lost.</string>
+    <string name="close_unsaved_title">Save changes?</string>
+    <string name="close_unsaved_body">“%1$s” has changes that aren’t saved yet.</string>
+    <string name="restore_title">Restore unsaved changes?</string>
+    <string name="restore_body">TinyBüro kept changes to “%1$s” that weren’t saved last time.</string>
+
+    <!-- Editors -->
+    <string name="edit_block_title">Edit block</string>
+    <string name="add_block_title">New block</string>
+    <string name="edit_block_hint">Markdown: **bold**, *italic*, [link](https://…), # heading, - list item.</string>
+    <string name="action_add_block">Add</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="block_paragraph">Paragraph</string>
+    <string name="block_heading">Heading</string>
+    <string name="block_list">List</string>
+    <string name="block_tasks">Checklist</string>
+    <string name="block_quote">Quote</string>
+    <string name="block_callout">Callout</string>
+    <string name="block_table">Table</string>
+    <string name="block_code">Code</string>
+    <string name="block_divider">Divider</string>
+    <string name="template_paragraph">New paragraph</string>
+    <string name="template_heading">New heading</string>
+    <string name="template_item">Item</string>
+
+    <!-- Glidedecks -->
+    <string name="deck_empty">This deck has no cards yet.</string>
+    <string name="card_position">Card %1$d of %2$d</string>
+    <string name="action_add_card">Add card</string>
+    <string name="action_edit_card">Edit</string>
+    <string name="action_layout">Layout</string>
+    <string name="action_background">Background</string>
+    <string name="action_move_earlier">Earlier</string>
+    <string name="action_move_later">Later</string>
+    <string name="edit_card_title">Card %1$d</string>
+    <string name="edit_card_hint">The card’s Markdown. :::box{…} blocks place text freely; :::notes holds presenter notes.</string>
+    <string name="delete_card_title">Delete this card?</string>
+    <string name="delete_card_body">Card %1$d and everything on it will be removed when you tap Done.</string>
+    <string name="layout_title">Title</string>
+    <string name="layout_content">Content</string>
+    <string name="layout_statement">Statement</string>
+    <string name="layout_hero">Hero image</string>
+    <string name="layout_blank">Blank</string>
+    <string name="background_surface">Plain</string>
+    <string name="background_surface_alt">Tinted</string>
+    <string name="background_accent">Accent</string>
+    <string name="background_accent_soft">Soft accent</string>
+    <string name="background_inverse">Dark</string>
+
+    <!-- Flipfiles -->
+    <plurals name="search_records">
+        <item quantity="one">Search %1$d record</item>
+        <item quantity="other">Search %1$d records</item>
+    </plurals>
+    <string name="records_empty">No records yet.</string>
+    <string name="records_no_match">No records match.</string>
+    <string name="record_untitled">(untitled)</string>
+    <string name="action_add_record">Add record</string>
+    <string name="action_delete_record">Delete record</string>
+    <string name="delete_record_title">Delete this record?</string>
+    <string name="delete_record_body">“%1$s” will be removed when you tap Done.</string>
+    <string name="value_yes">Yes</string>
+    <string name="value_no">No</string>
+    <string name="value_raw">%1$s</string>
+
+    <!-- Rendering -->
+    <string name="alert_note">Note</string>
+    <string name="alert_tip">Tip</string>
+    <string name="alert_important">Important</string>
+    <string name="alert_warning">Warning</string>
+    <string name="alert_caution">Caution</string>
+    <string name="unsupported_html">HTML isn’t shown</string>
+    <string name="unsupported_block">“%1$s” block isn’t shown</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_automatic">Same as the system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_folders">Folders</string>
+    <plurals name="settings_folders_summary">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="settings_folders_body">The folders TinyBüro may read and save in. Removing one only removes it from this list.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_body">TinyBüro %1$s, from QDVC</string>
+
+    <!-- Messages -->
+    <string name="msg_folder_unreadable">Couldn’t read “%1$s”. It may have been moved, or access was withdrawn.</string>
+    <string name="msg_unsupported_file">TinyBüro doesn’t open “%1$s”.</string>
+    <string name="msg_open_failed">Couldn’t open “%1$s”.</string>
+    <string name="msg_create_failed">Couldn’t create “%1$s”.</string>
+    <string name="msg_save_failed">Couldn’t save “%1$s”. Your changes are still here.</string>
+    <string name="msg_folder_lacks_document">That folder doesn’t contain “%1$s”.</string>
+    <string name="msg_anchor_missing">Nothing in this document is called “%1$s”.</string>
+    <string name="msg_link_failed">No app can open “%1$s”.</string>
+    <string name="msg_relative_link">Links to other files (“%1$s”) can’t be followed yet.</string>
+</resources>

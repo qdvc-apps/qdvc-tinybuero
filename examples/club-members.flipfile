@@ -17,9 +17,9 @@ Notes type=longtext
 :::
 
 :::records
-Name,Plot,Phone,Email,Joined,Key holder,Notes
-Ada Lovelace,North,+61 400 000 001,ada@example.org,2024-03-02,true,Runs the seed swap
-Grace Hopper,Orchard,+61 400 000 002,grace@example.org,2025-11-19,false,
-Mary Somerville,South,+61 400 000 003,mary@example.org,2026-01-10,true,"Bees, honey and the pump"
-Sam Okafor,South,+61 400 000 004,,2026-10-05,false,Ask about the water tank
+_id,Name,Plot,Phone,Email,Joined,Key holder,Notes
+7d6ccd08-77a6-4ac6-a94b-a9e704299435,Ada Lovelace,North,+61 400 000 001,ada@example.org,2024-03-02,true,Runs the seed swap
+1ac819a8-3cba-4fa1-a52c-3282cb6fed62,Grace Hopper,Orchard,+61 400 000 002,grace@example.org,2025-11-19,false,
+fbdadd6a-c420-4dd9-8c17-cc37751ebcd1,Mary Somerville,South,+61 400 000 003,mary@example.org,2026-01-10,true,"Bees, honey and the pump"
+01ccc9a4-8b2e-4e14-82d1-1d22228debe0,Sam Okafor,South,+61 400 000 004,,2026-10-05,false,Ask about the water tank
 :::

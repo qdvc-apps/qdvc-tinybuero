@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.28"/></filter></defs>
-<rect x="100" y="100" width="824" height="824" rx="185" fill="#FAF8F4" filter="url(#sh)"/><path d="M360.8,444.4 V595.6 A151.2,151.2 0 0 0 663.2,595.6" fill="none" stroke="#1C2230" stroke-width="126.0"/><rect x="600.2" y="444.4" width="126.0" height="365.4" fill="#1C2230"/><circle cx="360.8" cy="299.92" r="70.56" fill="#2563EB"/><circle cx="663.2" cy="299.92" r="70.56" fill="#E4572E"/>
-</svg>
