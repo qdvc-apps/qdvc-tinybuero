@@ -76,6 +76,53 @@ def rr(x, y, w, h, r, fill, extra=""):
             f'rx="{r:.1f}" fill="{fill}" {extra}/>')
 
 
+# Apple's macOS icon template: a 1024 canvas holding an 824 tile (100 px
+# margin) with a 185.4 px continuous-curvature ("squircle") corner and a soft
+# drop shadow (28 px blur, 12 px down, 50 % black), as the sibling QDVC Mac
+# apps draw theirs (qdvc-progress-mac, tools/make_icon.py). The corner is the
+# curve UIKit draws for continuous corners, as published by PaintCode.
+TILE_ORIGIN, TILE_SIZE, TILE_CORNER = 100, 824, 185.4
+_CORNER = [
+    ("L", (1.52866471, 0.0)),
+    ("C", (1.08849323, 0.0), (0.86840689, 0.0), (0.66993427, 0.06549600)),
+    ("L", (0.63149399, 0.07491100)),
+    ("C", (0.37282392, 0.16905899), (0.16906013, 0.37282401), (0.07491176, 0.63149399)),
+    ("C", (0.0, 0.86840701), (0.0, 1.08849299), (0.0, 1.52866483)),
+]
+
+
+def squircle(x, y, w, h, r):
+    """SVG path of a rounded rectangle with Apple's continuous corners."""
+    r = min(r, min(w, h) / 2 / 1.52866483)
+    corners = [
+        lambda u, v: (x + w - u * r, y + v * r),
+        lambda u, v: (x + w - v * r, y + h - u * r),
+        lambda u, v: (x + u * r, y + h - v * r),
+        lambda u, v: (x + v * r, y + u * r),
+    ]
+
+    def fmt(p):
+        return f"{p[0]:.2f},{p[1]:.2f}"
+
+    d = [f"M{fmt((x + 1.52866483 * r, y))}"]
+    for corner in corners:
+        for seg in _CORNER:
+            if seg[0] == "L":
+                d.append("L" + fmt(corner(*seg[1])))
+            else:
+                d.append("C" + " ".join(fmt(corner(*pt)) for pt in seg[1:]))
+    d.append("Z")
+    return " ".join(d)
+
+
+TILE = squircle(TILE_ORIGIN, TILE_ORIGIN, TILE_SIZE, TILE_SIZE, TILE_CORNER)
+TILE_EDGE = squircle(TILE_ORIGIN + 1.5, TILE_ORIGIN + 1.5, TILE_SIZE - 3, TILE_SIZE - 3, TILE_CORNER - 1.5)
+
+
+def apple_shadow(fid):
+    return shadow(fid, 12, 14, 0.5, colour="#000000")
+
+
 def write(name, text):
     path = os.path.join(SVG, name)
     with open(path, "w", encoding="utf-8") as f:
@@ -284,13 +331,11 @@ def tile_defs(pid, dark):
 
 def macos_icon(dark):
     pid = "md" if dark else "ml"
-    defs = tile_defs(pid, dark) + shadow(f"{pid}tsh", 10, 12, 0.30)
+    defs = tile_defs(pid, dark) + apple_shadow(f"{pid}tsh")
     md, mb = smiley_u(512, 520, 560, pid, dark=dark)
     edge = "#FFFFFF" if not dark else "#7A5CE0"
-    body = (rr(100, 100, 824, 824, 185, f"url(#{pid}tile)",
-               f'filter="url(#{pid}tsh)"')
-            + rr(101.5, 101.5, 821, 821, 184, "none",
-                 f'stroke="{edge}" stroke-opacity="0.7" stroke-width="3"')
+    body = (f'<path d="{TILE}" fill="url(#{pid}tile)" filter="url(#{pid}tsh)"/>'
+            + f'<path d="{TILE_EDGE}" fill="none" stroke="{edge}" stroke-opacity="0.7" stroke-width="3"/>'
             + mb)
     return svg_doc(defs + md, body)
 
@@ -346,16 +391,14 @@ def bg_defs(pid, kind):
 
 def type_macos(kind):
     pid = f"m{kind[:2]}"
-    clip = f'<clipPath id="{pid}c"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>'
+    clip = f'<clipPath id="{pid}c"><path d="{TILE}"/></clipPath>'
     od, ob = KINDS[kind]["obj"]((205, 185, 819, 835))
-    body = (f'<g filter="url(#{pid}sh)">'
-            + rr(100, 100, 824, 824, 185, f"url(#{pid}bg)") + "</g>"
+    body = (f'<g filter="url(#{pid}sh)"><path d="{TILE}" fill="url(#{pid}bg)"/></g>'
             + f'<g clip-path="url(#{pid}c)">'
             + rr(100, 100, 824, 824, 0, f"url(#{pid}hi)") + "</g>"
-            + rr(101.5, 101.5, 821, 821, 184, "none",
-                 'stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"')
+            + f'<path d="{TILE_EDGE}" fill="none" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="3"/>'
             + ob)
-    return svg_doc(bg_defs(pid, kind) + clip + shadow(f"{pid}sh", 10, 12, 0.30) + od, body)
+    return svg_doc(bg_defs(pid, kind) + clip + apple_shadow(f"{pid}sh") + od, body)
 
 
 def type_square(kind):
@@ -724,6 +767,48 @@ def export_android(s):
     render(s["suite"]["light"]["macos"], 192, os.path.join(nodpi, "app_tinybuero.png"))
 
 
+MAC_RES = os.path.abspath(os.path.join(ROOT, "..", "macos", "Resources"))
+
+# The element types `iconutil` writes for a standard .iconset; all hold PNG data.
+ICNS_ELEMENTS = [
+    ("icp4", 16), ("ic11", 32), ("icp5", 32), ("ic12", 64),
+    ("ic07", 128), ("ic13", 256), ("ic08", 256), ("ic14", 512),
+    ("ic09", 512), ("ic10", 1024),
+]
+
+
+def write_icns(svg_path, out_path):
+    """An .icns with every macOS size, each rendered from the vector (so
+    Apple's iconutil isn't needed, and this runs on Linux too)."""
+    import struct
+    chunks = b""
+    cache = {}
+    for code, size in ICNS_ELEMENTS:
+        if size not in cache:
+            fd, tmp = tempfile.mkstemp(suffix=".png")
+            os.close(fd)
+            render(svg_path, size, tmp)
+            with open(tmp, "rb") as f:
+                cache[size] = f.read()
+            os.unlink(tmp)
+        data = cache[size]
+        chunks += code.encode("ascii") + struct.pack(">I", len(data) + 8) + data
+    with open(out_path, "wb") as f:
+        f.write(b"icns" + struct.pack(">I", len(chunks) + 8) + chunks)
+
+
+def export_macos(s):
+    """The Mac app's icon (the smiling ü on its light tile) and the three
+    document icons, as .icns files the build script copies into the app."""
+    if not os.path.isdir(os.path.dirname(MAC_RES)):
+        return
+    os.makedirs(MAC_RES, exist_ok=True)
+    write_icns(s["suite"]["light"]["macos"], os.path.join(MAC_RES, "AppIcon.icns"))
+    names = {"longpages": "Longpage", "glidedecks": "Glidedeck", "flipfiles": "Flipfile"}
+    for k, name in names.items():
+        write_icns(s["doc"][k], os.path.join(MAC_RES, f"{name}.icns"))
+
+
 def main():
     for p in (SVG, PNG, PREVIEW):
         os.makedirs(p, exist_ok=True)
@@ -769,6 +854,7 @@ def main():
                         os.path.join(SVG, f"{name}.svg")], check=True)
     build_previews(s)
     export_android(s)
+    export_macos(s)
     print("done")
 
 

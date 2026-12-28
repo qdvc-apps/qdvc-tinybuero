@@ -25,18 +25,26 @@ written `tinybuero`.
 
 ## Status
 
-The formats and branding are done. The [Android app](android/) is a first
-version: it opens all three types (and plain `.md` and `.csv` files), shows
-them read-only, presents glidedecks, and has a lightweight editor for each
-type. The macOS app comes next; see the [roadmap](docs/ROADMAP.md).
+The formats and branding are done, and both apps have a first version:
 
-To build the Android app and put it on your phone over wireless debugging:
+- [Android](android/): opens all three types (and plain `.md` and `.csv`
+  files), shows them read-only, presents glidedecks, and has a lightweight
+  editor for each type.
+- [macOS](macos/): one Mac app that becomes Longpages, Glidedecks or
+  Flipfiles depending on the document, with ordinary Mac document windows,
+  an inspector, in-place block editing, a slide-editor layout for decks with
+  a presenter window, and a Contacts-like layout for records.
+
+Neither has been compiled yet (see each README). To build one and install
+it, from the top of the repository:
 
 ```sh
-scripts/build-app.sh --install --java-home ~/android-studio/jbr
+scripts/build-app.sh android --install --java-home ~/android-studio/jbr
+scripts/build-app.sh mac --install
 ```
 
-See [`android/README.md`](android/README.md) for the details.
+or run `scripts/build-app.sh --install …` from inside `android/` or `macos/`,
+as in the other QDVC apps. See the [roadmap](docs/ROADMAP.md) for what's next.
 
 ## Repository layout
 
@@ -47,14 +55,15 @@ See [`android/README.md`](android/README.md) for the details.
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | What's planned, in order |
 | [`docs/formats/`](docs/formats/) | Format specifications: [common base](docs/formats/COMMON.md), [longpage](docs/formats/LONGPAGE.md), [glidedeck](docs/formats/GLIDEDECK.md), [flipfile](docs/formats/FLIPFILE.md) |
 | [`android/`](android/) | The Android app (Kotlin, Jetpack Compose) |
-| [`scripts/`](scripts/) | `build-app.sh`, which builds and installs the Android app |
+| [`macos/`](macos/) | The Mac app (Swift, SwiftUI and AppKit, SwiftPM) |
+| [`scripts/`](scripts/) | `build-app.sh`, which builds and installs either app |
 | [`examples/`](examples/) | Example documents, including an image sidecar |
 | [`branding/`](branding/) | Icons, wordmark, palette and the script that draws them |
 | [`tools/`](tools/) | Small reference tools (image sidecar builder) |
 | [`cursed-knowledge-reports/`](cursed-knowledge-reports/) | Reports of platform gotchas met while building this, for the [QDVC Cursed Knowledge](https://github.com/qdvc-apps/qdvc-cursed-knowledge) collection |
 | [`ai-assistance-logs/`](ai-assistance-logs/) | Chat logs of the AI-assisted build, per the [Vibecoding Recordkeeping Specification](https://github.com/blairwang-online/vibecoding-recordkeeping-specification) |
 
-Planned: `conformance/` (shared format test corpus), `macos/`.
+Planned: `conformance/` (shared format test corpus).
 
 ## Fonts
 

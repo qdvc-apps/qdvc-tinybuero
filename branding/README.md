@@ -130,7 +130,7 @@ colour:
 | Path | What it is |
 | --- | --- |
 | `svg/app-tinybuero-<light\|dark>-*.svg` | The suite icon (the smiling ü), light and dark tiles |
-| `svg/app-<longpages\|glidedecks\|flipfiles>-macos.svg` | macOS app icon on Apple's grid (an 824 px rounded square in a 1024 px canvas), with its shadow |
+| `svg/app-<longpages\|glidedecks\|flipfiles>-macos.svg` | macOS app icon on Apple's icon template: an 824 px tile with continuous ("squircle") corners in a 1024 px canvas, with the template's shadow, as the sibling QDVC Mac apps draw theirs |
 | `svg/app-*-square.svg` | Full-bleed square, no mask: layer source for Apple's Icon Composer (macOS 26 Liquid Glass icons) and the Play Store's 512 px listing icon |
 | `svg/app-*-adaptive-background.svg`, `-foreground.svg` | Android adaptive icon layers on the 108 dp canvas (1024 px) |
 | `svg/app-*-adaptive-monochrome.svg` | Android 13+ themed icon layer (only its shape counts) |
@@ -140,3 +140,5 @@ colour:
 | `preview/` | The preview sheets |
 | `fonts/` | League Spartan (Latin subset) and its licence |
 | `tools/` | The scripts that draw all of the above |
+| `../android/app/src/main/res/…` | Written by the script: the Android launcher icon and in-app type icons |
+| `../macos/Resources/*.icns` | Written by the script: the Mac app icon (the light ü tile) and the three document icons, every size rendered from the vector |

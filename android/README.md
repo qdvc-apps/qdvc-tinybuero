@@ -104,7 +104,8 @@ so Android offers it in the per-app language setting.
 ## Building
 
 Open this folder (`android/`) in a current Android Studio and let it sync, or
-use the script, from this folder or from the top of the repository:
+use the script from this folder (from the top of the repository, it is
+`scripts/build-app.sh android …`):
 
 ```sh
 scripts/build-app.sh                   # build the personal APK
